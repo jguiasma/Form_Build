@@ -78,7 +78,7 @@ export default function SolutionsPage() {
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
               <div className="max-w-xl">
                 <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4">Proven Impact Across Industries</h2>
-                <p className="text-gray-500">See how global market leaders leverage FormFlow AI to automate critical business processes.</p>
+                <p className="text-gray-500">See how global market leaders leverage FormBuilder to automate critical business processes.</p>
               </div>
               <button onClick={handleActionClick} className="text-blue-600 font-bold flex items-center gap-2 hover:text-blue-800 transition-colors whitespace-nowrap">
                 View all case studies <ArrowRight className="w-4 h-4" />
@@ -140,7 +140,7 @@ export default function SolutionsPage() {
                     Global FinTech Transformation
                   </h3>
                   <p className="text-gray-500 text-sm leading-relaxed mb-6 flex-1">
-                    A top-tier European bank reduced account opening times by 70% and increased conversion rates by 45% using FormFlow's AI-driven identity verification forms.
+                    A top-tier European bank reduced account opening times by 70% and increased conversion rates by 45% using FormBuilder's AI-driven identity verification forms.
                   </p>
 
                   {/* Metrics with animation */}
@@ -292,7 +292,7 @@ export default function SolutionsPage() {
                   Built for your technical ecosystem
                 </h2>
                 <p className="text-blue-100 text-lg mb-10 max-w-lg">
-                  FormFlow AI isn't just a form builder. It's an enterprise-grade API-first platform that connects every part of your business logic.
+                  FormBuilder isn't just a form builder. It's an enterprise-grade API-first platform that connects every part of your business logic.
                 </p>
                 <ul className="space-y-4 mb-10">
                   <li className="flex items-center gap-3 text-white font-bold">

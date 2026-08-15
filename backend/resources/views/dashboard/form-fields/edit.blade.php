@@ -25,20 +25,12 @@
                     @method('PUT')
 
                     <div class="row">
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-12 mb-3">
                             <label class="form-label fw-semibold">Label <span class="text-danger">*</span></label>
                             <input type="text" name="label"
                                 value="{{ old('label', $formField->label) }}"
                                 class="form-control @error('label') is-invalid @enderror">
                             @error('label')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-semibold">Field Key <span class="text-danger">*</span></label>
-                            <input type="text" name="field_key"
-                                value="{{ old('field_key', $formField->field_key) }}"
-                                class="form-control @error('field_key') is-invalid @enderror">
-                            @error('field_key')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>
 
@@ -50,9 +42,7 @@
                                 <option value="">Select type...</option>
                                 @foreach([
                                     'text','textarea','number','email','password','select','radio',
-                                    'checkbox','date','file','submit','signature','phone','divider',
-                                    'rating','url','location','voice','payment','spacer',
-                                    'grouped','slider','matrix','conditional'
+                                    'checkbox','date','file','phone','divider','button'
                                 ] as $type)
                                     <option value="{{ $type }}"
                                         {{ old('type', $formField->type) == $type ? 'selected' : '' }}>
@@ -84,7 +74,6 @@
                         $groupedConfig     = $formField->validation_rules['grouped_config']     ?? null;
                         $sliderConfig      = $formField->validation_rules['slider_config']      ?? null;
                         $matrixConfig      = $formField->validation_rules['matrix_config']      ?? null;
-                        $conditionalConfig = $formField->validation_rules['conditional_config'] ?? null;
                     @endphp
 
                     {{-- ===== GROUPED ===== --}}
@@ -236,125 +225,6 @@
                         </div>
                     </div>
 
-                    {{-- ===== CONDITIONAL ===== --}}
-                    <div id="conditionalSection"
-                        style="display: {{ $formField->type === 'conditional' ? 'block' : 'none' }};">
-                        <hr>
-                        <h6 class="fw-bold mb-3 mt-1">
-                            <i class="bi bi-diagram-2 me-1"></i>Conditional Logic
-                        </h6>
-                        <div class="alert alert-info py-2 small">
-                            <i class="bi bi-info-circle me-1"></i>
-                            This field will only appear when the condition below is met.
-                        </div>
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <label class="form-label fw-semibold">Trigger field</label>
-                                <select name="conditional_config[trigger_field_key]"
-                                    class="form-select">
-                                    <option value="">Select a field...</option>
-                                    @foreach(\App\Models\FormField::where('is_palette_component', true)
-                                        ->whereNotIn('type', ['divider','spacer','submit','conditional'])
-                                        ->where('id', '!=', $formField->id)
-                                        ->orderBy('label')
-                                        ->get() as $pf)
-                                        <option value="{{ $pf->field_key }}"
-                                            {{ ($conditionalConfig['trigger_field_key'] ?? '') === $pf->field_key ? 'selected' : '' }}>
-                                            {{ $pf->label }} ({{ $pf->field_key }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-semibold">Operator</label>
-                                <select name="conditional_config[operator]" class="form-select">
-                                    @foreach([
-                                        'equals'       => '= equals',
-                                        'not_equals'   => '≠ not equals',
-                                        'contains'     => '∋ contains',
-                                        'greater_than' => '> greater than',
-                                        'less_than'    => '< less than',
-                                    ] as $val => $lbl)
-                                        <option value="{{ $val }}"
-                                            {{ ($conditionalConfig['operator'] ?? 'equals') === $val ? 'selected' : '' }}>
-                                            {{ $lbl }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-5">
-                                <label class="form-label fw-semibold">Trigger value</label>
-                                <input type="text" name="conditional_config[trigger_value]"
-                                    class="form-control"
-                                    value="{{ $conditionalConfig['trigger_value'] ?? '' }}"
-                                    placeholder="ex: yes, true, 18...">
-                            </div>
-                            <div class="col-md-12">
-                                <label class="form-label fw-semibold">
-                                    Inner field type
-                                    <small class="text-muted">(shown when condition is met)</small>
-                                </label>
-                                <select name="conditional_config[inner_type]" class="form-select">
-                                    @foreach(['text','textarea','number','email','select','radio','checkbox','date','file'] as $t)
-                                        <option value="{{ $t }}"
-                                            {{ ($conditionalConfig['inner_type'] ?? 'text') === $t ? 'selected' : '' }}>
-                                            {{ ucfirst($t) }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- ===== CATEGORIES ===== --}}
-                    <div class="mb-3 mt-4">
-                        <label class="form-label fw-semibold">Form Categories</label>
-                        <div class="row row-cols-2 row-cols-md-3 g-2">
-                            @foreach($categories as $category)
-                                <div class="col">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox"
-                                            name="category_ids[]"
-                                            value="{{ $category->id }}"
-                                            id="cat_{{ $category->id }}"
-                                            {{ in_array($category->id, old('category_ids', $formField->categories->pluck('id')->toArray())) ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="cat_{{ $category->id }}">
-                                            {{ $category->name }}
-                                        </label>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                        @if($categories->isEmpty())
-                            <small class="text-muted">No categories available.</small>
-                        @endif
-                    </div>
-
-                    {{-- ===== PACKS ===== --}}
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Packs</label>
-                        <div class="row row-cols-2 row-cols-md-3 g-2">
-                            @foreach($packs as $pack)
-                                <div class="col">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox"
-                                            name="pack_ids[]"
-                                            value="{{ $pack->id }}"
-                                            id="pack_{{ $pack->id }}"
-                                            {{ in_array($pack->id, old('pack_ids', $formField->packs->pluck('id')->toArray())) ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="pack_{{ $pack->id }}">
-                                            {{ $pack->title }}
-                                            <small class="text-muted">{{ $pack->amount }} TND</small>
-                                        </label>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                        @if($packs->isEmpty())
-                            <small class="text-muted">No packs available.</small>
-                        @endif
-                    </div>
-
                     <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox"
@@ -383,18 +253,17 @@
 
 @push('scripts')
 <script>
-const fieldTypes    = ['text', 'number', 'email', 'textarea', 'select', 'date', 'phone', 'url'];
+const fieldTypes    = ['text', 'number', 'email', 'textarea', 'select', 'date', 'phone'];
 const noPlaceholder = [
-    'grouped', 'divider', 'spacer', 'submit', 'signature', 'payment',
+    'grouped', 'divider', 'spacer', 'button', 'signature', 'payment',
     'voice', 'location', 'rating', 'file', 'checkbox', 'radio',
-    'slider', 'matrix', 'conditional'
+    'slider', 'matrix'
 ];
 
 const sectionMap = {
     grouped:     'groupedSection',
     slider:      'sliderSection',
     matrix:      'matrixSection',
-    conditional: 'conditionalSection',
 };
 
 const existingGrouped     = @json($groupedConfig     ?? []);

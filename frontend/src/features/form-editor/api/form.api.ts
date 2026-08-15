@@ -1,11 +1,16 @@
 import api from "../../../shared/api/api";
-import type { FieldOption, FormSchema, FormType } from "../types/form-builder.types";
+import type { FormSchema, FormType } from "../types/form-builder.types";
 
 export type CreateFormPayload = {
   title: string;
   description?: string;
   form_type_id: number | string;
-  form_category_id: number | string;
+};
+
+export type GenerateFormPayload = { //  front doit envoyer un objet avec un prompt
+  prompt: string;
+  current_schema?: FormSchema; //If current_schema exists, it must have the shape of FormSchema.
+
 };
 
 export type FormsQueryParams = {
@@ -40,6 +45,11 @@ export const formApi = {
 
   updateFormSchema: async (id: string | number, schema: FormSchema): Promise<FormSchema> => {
     const { data } = await api.put(`/admin/forms/${id}`, schema);
+    return data.data ?? data;
+  },
+
+  generateFormWithAi: async (payload: GenerateFormPayload): Promise<FormSchema> => { // prend le payload et lenvoi au backend
+    const { data } = await api.post("/admin/forms/generate", payload);
     return data.data ?? data;
   },
 
@@ -88,54 +98,26 @@ export const formApi = {
     return data;
   },
 
+  restoreForm: async (id: string | number) => {
+    const { data } = await api.put(`/admin/forms/${id}`, { status: "draft" });
+    return data;
+  },
+
   getGlobalStats: async (): Promise<any> => {
     const { data } = await api.get("/admin/stats");
     return data.data;
   },
 
-  getPalette: async (categoryId?: number | string): Promise<any[]> => {
-    const { data } = await api.get("/form-fields/palette", {
-      params: categoryId ? { category_id: categoryId } : undefined,
-    });
+  getPalette: async (): Promise<any[]> => {
+    const { data } = await api.get("/form-fields/palette");
     if (Array.isArray(data)) {
       return data;
     }
 
-    return Object.entries(data || {}).flatMap(([category, fields]) =>
+    return Object.values(data || {}).flatMap((fields) =>
       Array.isArray(fields)
-        ? fields.map((field) => ({ ...field, category }))
+        ? fields
         : []
     );
-  },
-};
-
-export const fieldOptionsApi = {
-  getFieldOptions: async (fieldId: string | number): Promise<FieldOption[]> => {
-    const { data } = await api.get(`/admin/fields/${fieldId}/options`);
-    return data.data;
-  },
-
-  addFieldOption: async (
-    fieldId: string | number,
-    option: Partial<FieldOption>
-  ): Promise<FieldOption> => {
-    const { data } = await api.post(`/admin/fields/${fieldId}/options`, option);
-    return data.data;
-  },
-
-  updateFieldOption: async (
-    fieldId: string | number,
-    option: Partial<FieldOption> & { id: string | number }
-  ): Promise<FieldOption> => {
-    const { data } = await api.put(`/admin/fields/${fieldId}/options`, option);
-    return data.data;
-  },
-
-  deleteFieldOption: async (fieldId: string | number, optionId: string | number) => {
-    await api.delete(`/admin/fields/${fieldId}/options`, { data: { id: optionId } });
-  },
-
-  reorderFieldOptions: async (fieldId: string | number, order: Array<string | number>) => {
-    await api.post(`/admin/fields/${fieldId}/options/reorder`, { order });
   },
 };

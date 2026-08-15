@@ -1,15 +1,16 @@
 import React from 'react';
 import { useFormEditorStore } from '../store/useFormEditorStore';
-import { Settings, Mail, Type, Hash, Calendar, List, CircleDot, CheckSquare, FileUp, Send, AlignLeft, SlidersHorizontal, Table2, GitBranch } from 'lucide-react';
+import { Settings, Mail, Type, Hash, Calendar, List, CircleDot, CheckSquare, FileUp, Send, AlignLeft, Phone, Lock, Minus } from 'lucide-react';
 import EmailProperties from './properties/EmailProperties';
 import TextProperties from './properties/TextProperties';
 import TextareaProperties from './properties/TextareaProperties';
 import NumberProperties from './properties/NumberProperties';
 import DateProperties from './properties/DateProperties';
 import FileProperties from './properties/FileProperties';
-import SubmitProperties from './properties/SubmitProperties';
+import ButtonProperties from './properties/ButtonProperties';
 import OptionsManager from './properties/OptionsManager';
-import { getConditionalLabels, getMatrixColumns, getMatrixRows, getSliderConfig } from '../lib/fieldConfig';
+import PhoneProperties from './properties/PhoneProperties';
+import ConditionalValidationProperties from './properties/ConditionalValidationProperties';
 
 const TYPE_META: Record<string, { icon: React.ReactNode; color: string; label: string }> = {
   text:     { icon: <Type className="w-4 h-4" />,        color: 'bg-sky-500',     label: 'Text Input' },
@@ -21,10 +22,56 @@ const TYPE_META: Record<string, { icon: React.ReactNode; color: string; label: s
   radio:    { icon: <CircleDot className="w-4 h-4" />,   color: 'bg-pink-500',    label: 'Radio Group' },
   checkbox: { icon: <CheckSquare className="w-4 h-4" />, color: 'bg-orange-500',  label: 'Checkbox Group' },
   file:     { icon: <FileUp className="w-4 h-4" />,      color: 'bg-cyan-500',    label: 'File Upload' },
-  submit:   { icon: <Send className="w-4 h-4" />,        color: 'bg-rose-500',    label: 'Submit Button' },
-  slider:   { icon: <SlidersHorizontal className="w-4 h-4" />, color: 'bg-blue-500', label: 'Slider' },
-  matrix:   { icon: <Table2 className="w-4 h-4" />,      color: 'bg-purple-500',  label: 'Matrix' },
-  conditional: { icon: <GitBranch className="w-4 h-4" />, color: 'bg-lime-600', label: 'Conditional' },
+  phone:    { icon: <Phone className="w-4 h-4" />,       color: 'bg-lime-600',    label: 'Phone' },
+  password: { icon: <Lock className="w-4 h-4" />,        color: 'bg-slate-700',   label: 'Password' },
+  divider:  { icon: <Minus className="w-4 h-4" />,       color: 'bg-slate-400',   label: 'Divider' },
+  button:   { icon: <Send className="w-4 h-4" />,        color: 'bg-rose-500',    label: 'Button' },
+};
+
+const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+const DefaultValueInput = ({
+  field,
+  updateField,
+}: {
+  field: any;
+  updateField: (id: string | number, updates: any) => void;
+}) => {
+  const [value, setValue] = React.useState(field.default_value || '');
+  const isEmailInvalid = field.type === 'email' && value.trim() !== '' && !isValidEmail(value.trim());
+
+  React.useEffect(() => {
+    setValue(field.default_value || '');
+  }, [field.id, field.default_value]);
+
+  const saveValue = () => {
+    if (!field.id || isEmailInvalid) return;
+    updateField(field.id, { default_value: value.trim() || null });
+  };
+
+  return (
+    <div>
+      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Default Value</label>
+      <input
+        type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={saveValue}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        placeholder={field.type === 'email' ? 'name@example.com' : 'Default value'}
+        className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-600 focus:bg-white transition-all shadow-inner ${
+          isEmailInvalid ? 'border-rose-300 bg-rose-50/40' : 'border-slate-100'
+        }`}
+      />
+      {isEmailInvalid && (
+        <p className="mt-2 text-[10px] font-bold text-rose-500">
+          Default value must be a valid email, for example name@example.com.
+        </p>
+      )}
+    </div>
+  );
 };
 
 const PropertiesPanel: React.FC = () => {
@@ -49,7 +96,9 @@ const PropertiesPanel: React.FC = () => {
 
   const meta = TYPE_META[field.type] || TYPE_META.text;
   const isChoicesField = ['select', 'radio', 'checkbox'].includes(field.type);
-  const isSubmit = field.type === 'submit';
+  const isButton = field.type === 'button';
+  const allFields = schema.steps.flatMap((item) => item.fields || []);
+  const supportsConditionalValidation = !['button', 'submit', 'divider'].includes(field.type);
 
   const renderTypeSpecificProperties = () => {
     switch (field.type) {
@@ -65,144 +114,10 @@ const PropertiesPanel: React.FC = () => {
         return <DateProperties field={field} updateField={updateField} />;
       case 'file':
         return <FileProperties field={field} updateField={updateField} />;
-      case 'submit':
-        return <SubmitProperties field={field} updateField={updateField} />;
-      case 'slider': {
-        const config = field.validation_rules?.slider_config || {};
-        const sliderConfig = getSliderConfig(config);
-        const updateSliderConfig = (updates: Record<string, any>) => updateField(field.id!, {
-          validation_rules: {
-            ...(field.validation_rules || {}),
-            slider_config: { ...config, ...updates },
-          },
-        });
-
-        return (
-          <div className="space-y-3">
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Mode</label>
-              <select value={sliderConfig.mode} onChange={(e) => updateSliderConfig({ mode: e.target.value })} className="w-full px-3 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold">
-                <option value="single">Single value</option>
-                <option value="range">Range</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Min</label>
-                <input type="number" value={sliderConfig.min} onChange={(e) => updateSliderConfig({ min: Number(e.target.value) })} className="w-full px-3 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-              </div>
-              <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Max</label>
-                <input type="number" value={sliderConfig.max} onChange={(e) => updateSliderConfig({ max: Number(e.target.value) })} className="w-full px-3 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-              </div>
-              <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Step</label>
-                <input type="number" value={sliderConfig.step} onChange={(e) => updateSliderConfig({ step: Number(e.target.value) })} className="w-full px-3 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-              </div>
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Unit</label>
-              <input value={sliderConfig.unit} onChange={(e) => updateSliderConfig({ unit: e.target.value })} placeholder="%, km, EUR..." className="w-full px-3 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-            </div>
-            <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-xl">
-              <span className="text-[10px] font-black text-slate-800 uppercase tracking-tight">Show Current Value</span>
-              <input type="checkbox" checked={sliderConfig.showValue} onChange={(e) => updateSliderConfig({ show_value: e.target.checked })} className="w-5 h-5 text-[#1148ad] rounded-lg border-slate-300 focus:ring-[#1148ad] cursor-pointer" />
-            </div>
-          </div>
-        );
-      }
-      case 'matrix': {
-        const config = field.validation_rules?.matrix_config || {};
-        const rows = getMatrixRows(config).join("\n");
-        const columnsPreview = getMatrixColumns(config).join(", ");
-        const updateMatrixConfig = (updates: Record<string, any>) => updateField(field.id!, {
-          validation_rules: {
-            ...(field.validation_rules || {}),
-            matrix_config: { ...config, ...updates },
-          },
-        });
-
-        return (
-          <div className="space-y-3">
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Scale Type</label>
-              <select value={config.scale_type || "numeric"} onChange={(e) => updateMatrixConfig({ scale_type: e.target.value })} className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold">
-                <option value="numeric">Numeric 1-5</option>
-                <option value="numeric10">Numeric 1-10</option>
-                <option value="stars">Stars</option>
-                <option value="emoji">Emoji</option>
-                <option value="text">Text labels</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Display</label>
-              <select value={config.display || "radio"} onChange={(e) => updateMatrixConfig({ display: e.target.value })} className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold">
-                <option value="radio">Radio buttons per row</option>
-                <option value="slider">Slider per row</option>
-              </select>
-            </div>
-            {config.scale_type === "text" && (
-              <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Column Labels</label>
-                <input value={config.text_labels || ""} onChange={(e) => updateMatrixConfig({ text_labels: e.target.value })} placeholder="Bad, Average, Good" className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-              </div>
-            )}
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Rows</label>
-              <textarea value={rows} onChange={(e) => updateMatrixConfig({ rows: e.target.value.split("\n").map(v => v.trim()).filter(Boolean) })} className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold min-h-[90px]" />
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-100 px-4 py-3">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Resolved Columns</p>
-              <p className="text-xs font-bold text-slate-600">{columnsPreview}</p>
-            </div>
-          </div>
-        );
-      }
-      case 'conditional': {
-        const config = field.validation_rules?.conditional_config || {};
-        const preview = getConditionalLabels(config);
-        const updateConditionalConfig = (updates: Record<string, any>) => updateField(field.id!, {
-          validation_rules: {
-            ...(field.validation_rules || {}),
-            conditional_config: { ...config, ...updates },
-          },
-        });
-
-        return (
-          <div className="space-y-3">
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Trigger Field Key</label>
-              <input value={config.trigger_field_key || ""} onChange={(e) => updateConditionalConfig({ trigger_field_key: e.target.value })} placeholder="field_key" className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Operator</label>
-              <select value={config.operator || "equals"} onChange={(e) => updateConditionalConfig({ operator: e.target.value })} className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold">
-                <option value="equals">Equals</option>
-                <option value="not_equals">Not equals</option>
-                <option value="contains">Contains</option>
-                <option value="greater_than">Greater than</option>
-                <option value="less_than">Less than</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Trigger Value</label>
-              <input value={config.trigger_value || ""} onChange={(e) => updateConditionalConfig({ trigger_value: e.target.value })} placeholder="yes, true, 18..." className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold" />
-            </div>
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Inner Type</label>
-              <select value={config.inner_type || "text"} onChange={(e) => updateConditionalConfig({ inner_type: e.target.value })} className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold">
-                {['text','textarea','number','email','select','radio','checkbox','date','file'].map(type => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-            </div>
-            <div className="rounded-xl bg-blue-50/60 border border-blue-100 px-4 py-3">
-              <p className="text-[10px] font-black text-[#1148ad] uppercase tracking-widest mb-1">{preview.conditionLabel}</p>
-              <p className="text-xs font-bold text-slate-600">{preview.actionLabel}</p>
-            </div>
-          </div>
-        );
-      }
+      case 'phone':
+        return <PhoneProperties field={field} updateField={updateField} />;
+      case 'button':
+        return <ButtonProperties field={field} updateField={updateField} />;
       case 'select':
       case 'radio':
       case 'checkbox':
@@ -228,7 +143,7 @@ const PropertiesPanel: React.FC = () => {
       <div className="p-5 space-y-6 flex-1">
 
         {/* ── SECTION 1: Common Properties ── */}
-        {!isSubmit && (
+        {!isButton && (
           <div className="space-y-4">
             <h4 className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] flex items-center gap-2">
               <div className="h-px flex-1 bg-slate-100"></div>
@@ -246,17 +161,7 @@ const PropertiesPanel: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Field Key</label>
-              <input
-                type="text"
-                value={field.field_key}
-                onChange={(e) => updateField(field.id!, { field_key: e.target.value })}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-[11px] font-mono font-bold text-slate-500 focus:bg-white transition-all shadow-inner"
-              />
-            </div>
-
-            {/* Placeholder – not for checkbox/radio/file/submit */}
+            {/* Placeholder – not for checkbox/radio/file/button */}
             {!['checkbox', 'radio', 'file'].includes(field.type) && (
               <div>
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Placeholder</label>
@@ -296,15 +201,7 @@ const PropertiesPanel: React.FC = () => {
 
             {/* Default Value – not for file/checkbox */}
             {!['file', 'checkbox', 'radio', 'select'].includes(field.type) && (
-              <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Default Value</label>
-                <input
-                  type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
-                  value={field.default_value || ''}
-                  onChange={(e) => updateField(field.id!, { default_value: e.target.value })}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold text-slate-600 focus:bg-white transition-all shadow-inner"
-                />
-              </div>
+              <DefaultValueInput field={field} updateField={updateField} />
             )}
 
             {/* Required Toggle */}
@@ -328,7 +225,7 @@ const PropertiesPanel: React.FC = () => {
         <div className="space-y-4">
           <h4 className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] flex items-center gap-2">
             <div className="h-px flex-1 bg-slate-100"></div>
-            {isSubmit ? 'Button Settings' : isChoicesField ? 'Choices & Rules' : 'Type Rules'}
+            {isButton ? 'Button Settings' : isChoicesField ? 'Choices & Rules' : 'Type Rules'}
             <div className="h-px flex-1 bg-slate-100"></div>
           </h4>
 
@@ -395,10 +292,26 @@ const PropertiesPanel: React.FC = () => {
               )}
 
               {/* Options Manager */}
-              <OptionsManager fieldId={field.id!} />
+              <OptionsManager field={field} updateField={updateField} />
             </div>
           )}
         </div>
+
+        {supportsConditionalValidation && (
+          <div className="space-y-4">
+            <h4 className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] flex items-center gap-2">
+              <div className="h-px flex-1 bg-slate-100"></div>
+              Conditional Rules
+              <div className="h-px flex-1 bg-slate-100"></div>
+            </h4>
+
+            <ConditionalValidationProperties
+              field={field}
+              fields={allFields}
+              updateField={updateField}
+            />
+          </div>
+        )}
       </div>
     </aside>
   );

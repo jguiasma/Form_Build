@@ -10,19 +10,19 @@ class UserController extends Controller
 {
     public function index()
     {
-        return response()->json(User::with('role')->paginate(15));
+        return response()->json(User::paginate(15));
     }
 
     public function store(Request $request)
     {
         $request->validate(User::validationRules());
         $user = User::create($request->all());
-        return response()->json($user->load('role'), 201 , ['message' => __('user.created')]);
+        return response()->json($user, 201, ['message' => __('user.created')]);
     }
 
     public function show(User $user)
     {
-        return response()->json($user->load(['role', 'subscriptions.pack']));
+        return response()->json($user);
     }
 
     public function update(Request $request, User $user)
@@ -33,7 +33,7 @@ class UserController extends Controller
 
         $request->validate($rules);
         $user->update($request->all());
-        return response()->json($user->load('role'), ['message' => __('user.updated')]);
+        return response()->json($user, 200, ['message' => __('user.updated')]);
     }
 
     public function destroy(User $user)

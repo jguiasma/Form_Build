@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { GripVertical, MousePointer2, ShieldCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../../auth/store/authStore";
@@ -92,24 +92,33 @@ export const Hero = () => {
     </div>
 
     {/* Builder Canvas */}
-    <div className="p-6 space-y-4">
+    <div className="p-6 grid sm:grid-cols-[120px_1fr] gap-4">
       
-      {/* Toolbar - Draggable Components */}
-      <div className="flex items-center gap-2 p-3 bg-white/5 rounded-xl border border-white/10">
+      {/* Left Palette - Draggable Components */}
+      <div className="relative flex sm:flex-col items-stretch gap-2 p-3 bg-white/5 rounded-xl border border-white/10">
+        <div className="hidden sm:block text-[10px] uppercase tracking-widest text-blue-300/70 font-bold mb-1">
+          Fields
+        </div>
         {['Text', 'Email', 'Date', 'Select'].map((tool, idx) => (
           <div
             key={tool}
-            className="group relative px-3 py-1.5 bg-gradient-to-r from-blue-600/20 to-purple-600/20 
+            className="group relative flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-blue-600/20 to-purple-600/20 
                       border border-blue-400/30 rounded-lg text-xs font-medium text-blue-200
                       hover:from-blue-600/40 hover:to-purple-600/40 hover:border-blue-300/50
                       hover:scale-105 transition-all duration-200 cursor-grab active:cursor-grabbing"
             style={{ animationDelay: `${idx * 0.1}s` }}
           >
+            <GripVertical className="w-3 h-3 text-blue-300/70" />
             {tool}
             {/* Drag handle indicator */}
             <div className="absolute -right-1 -top-1 w-2 h-2 bg-blue-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
           </div>
         ))}
+
+        <div className="absolute left-[86px] top-[132px] hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-xl shadow-blue-950/40 rotate-[-4deg] animate-drag-preview">
+          <MousePointer2 className="w-3.5 h-3.5" />
+          Phone
+        </div>
       </div>
 
       {/* Form Preview Area */}
@@ -118,6 +127,9 @@ export const Hero = () => {
         {/* Animated Drop Zone Indicator */}
         <div className="absolute inset-0 border-2 border-dashed border-blue-400/30 rounded-2xl 
                       animate-pulse-slow pointer-events-none" />
+        <div className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-[#0A192F] border border-blue-400/40 text-[10px] uppercase tracking-widest text-blue-200 font-bold">
+          Drop field here
+        </div>
 
         {/* Form Fields - Assembling Animation */}
         <div className="space-y-3">
@@ -153,6 +165,13 @@ export const Hero = () => {
             </div>
           </div>
 
+          <div className="animate-slide-in-right rounded-xl border border-dashed border-blue-300/50 bg-blue-500/5 p-3" style={{ animationDelay: '0.5s' }}>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-blue-200">New field dropped</span>
+              <span className="text-[10px] uppercase tracking-widest text-blue-300">Phone</span>
+            </div>
+          </div>
+
           {/* Submit Button - Pulses */}
           <div className="pt-2 animate-slide-in-right" style={{ animationDelay: '0.6s' }}>
             <button className="w-full py-2.5 bg-gradient-to-r from-blue-600 to-blue-500 
@@ -177,7 +196,7 @@ export const Hero = () => {
       </div>
 
       {/* Logic Flow Indicator */}
-      <div className="flex items-center justify-center gap-2 py-2">
+      <div className="sm:col-span-2 flex items-center justify-center gap-2 py-2">
         <div className="flex-1 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent" />
         <div className="px-3 py-1 bg-blue-500/10 border border-blue-400/30 rounded-full 
                       text-[10px] font-medium text-blue-300 flex items-center gap-1.5">
@@ -247,6 +266,10 @@ export const Hero = () => {
   @keyframes draw-line {
     to { stroke-dashoffset: 0; }
   }
+  @keyframes drag-preview {
+    0%, 100% { transform: translate(0, 0) rotate(-4deg); }
+    50% { transform: translate(120px, 36px) rotate(2deg); }
+  }
   
   .animate-float { animation: float 5s ease-in-out infinite; }
   .animate-float-slow { animation: float-slow 6s ease-in-out infinite; }
@@ -254,6 +277,7 @@ export const Hero = () => {
   .animate-slide-in-right { animation: slide-in-right 0.5s ease-out forwards; opacity: 0; }
   .animate-pulse-slow { animation: pulse-slow 3s ease-in-out infinite; }
   .animate-draw-line { animation: draw-line 2s ease-out forwards; }
+  .animate-drag-preview { animation: drag-preview 3.6s ease-in-out infinite; }
   
   .perspective-1000 { perspective: 1000px; }
 `}</style>
@@ -262,4 +286,3 @@ export const Hero = () => {
     </section>
   );
 };
-

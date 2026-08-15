@@ -6,16 +6,30 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class FormField extends Model
 {
     use HasFactory;
 
+    public const SIMPLE_TYPES = [
+        'text',
+        'textarea',
+        'number',
+        'email',
+        'password',
+        'select',
+        'radio',
+        'checkbox',
+        'date',
+        'file',
+        'phone',
+        'divider',
+        'button',
+    ];
+
     protected $fillable = [
         'step_id',
         'label',
-        'field_key',
         'type',
         'placeholder',
         'default_value',
@@ -40,8 +54,7 @@ class FormField extends Model
         return [
             'step_id' => ['nullable', 'exists:form_steps,id'],
             'label' => ['required', 'string', 'max:255'],
-            'field_key' => ['required', 'string', 'max:255'],
-            'type' => ['required', 'string', 'in:text,textarea,number,email,password,select,radio,checkbox,date,file,submit,signature,phone,divider,rating,url,location,voice,payment,spacer,grouped,slider,conditional,matrix'],
+            'type' => ['required', 'string', 'in:' . implode(',', self::SIMPLE_TYPES)],
             'placeholder' => ['nullable', 'string', 'max:255'],
             'default_value' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
@@ -68,15 +81,5 @@ class FormField extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(FormAnswer::class, 'field_id');
-    }
-
-    public function categories(): BelongsToMany
-    {
-        return $this->belongsToMany(FormCategory::class, 'form_field_category', 'form_field_id', 'form_category_id');
-    }
-
-    public function packs(): BelongsToMany
-    {
-        return $this->belongsToMany(Pack::class, 'form_field_pack', 'form_field_id', 'pack_id');
     }
 }

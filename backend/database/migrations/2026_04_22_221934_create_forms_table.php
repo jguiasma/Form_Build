@@ -13,7 +13,6 @@ return new class extends Migration
     {
       Schema::create('forms', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('form_category_id')->constrained('form_categories')->onDelete('cascade');
         $table->foreignId('created_by')->nullable()->constrained('accounts')->onDelete('set null');
         $table->string('title');
         $table->text('description')->nullable();

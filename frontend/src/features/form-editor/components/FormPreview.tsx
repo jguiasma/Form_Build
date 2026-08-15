@@ -10,20 +10,13 @@ import {
   HelpCircle,
   CheckCircle2,
   AlertCircle,
-  MapPin,
   Calendar,
-  Star,
   Phone,
-  Link,
   UploadCloud,
-  CreditCard,
-  Mic,
-  PenTool,
   Info
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { FormField } from '../types/form-builder.types';
-import { getConditionalLabels, getMatrixColumns, getMatrixRows, getSliderConfig } from '../lib/fieldConfig';
 
 
 interface FormPreviewProps {
@@ -82,10 +75,6 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
         return field.custom_error_message || "Must be a valid number";
     }
 
-    if (field.type === 'url' && typeof value === 'string' && !/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/.test(value)) {
-        return field.custom_error_message || "Invalid URL format";
-    }
-
     return null;
   };
 
@@ -113,13 +102,12 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
       case 'email':
       case 'number':
       case 'phone':
-      case 'url':
         return (
           <div key={field.id} className="space-y-1">
             {labelArea}
             <div className="relative">
                 <input 
-                    type={field.type === 'url' ? 'url' : field.type === 'phone' ? 'tel' : field.type} 
+                    type={field.type === 'phone' ? 'tel' : field.type} 
                     value={value}
                     onChange={(e) => handleInputChange(field.id!, e.target.value)}
                     placeholder={field.placeholder || ''} 
@@ -129,7 +117,6 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
                     <AlertCircle className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-rose-500" />
                 )}
                 {field.type === 'phone' && <Phone className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />}
-                {field.type === 'url' && <Link className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />}
             </div>
             {field.description && <p className="text-[10px] text-slate-400 italic mt-1">{field.description}</p>}
           </div>
@@ -203,213 +190,6 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
                 </div>
             </div>
         );
-      case 'rating':
-        return (
-            <div key={field.id} className="space-y-2">
-                {labelArea}
-                <div className="flex gap-2">
-                    {[1, 2, 3, 4, 5].map(i => (
-                        <Star 
-                            key={i} 
-                            onClick={() => handleInputChange(field.id!, i)}
-                            className={`w-6 h-6 cursor-pointer transition-colors ${i <= (value || 0) ? 'fill-amber-400 text-amber-400' : 'text-slate-200 hover:text-amber-200'}`} 
-                        />
-                    ))}
-                </div>
-            </div>
-        );
-      case 'slider': {
-        const config = getSliderConfig(field.validation_rules?.slider_config);
-        const { min, max, step, unit, showValue } = config;
-        const currentValue = value === '' ? Number(field.default_value ?? min) : Number(value);
-        const safeValue = Math.min(Math.max(currentValue, min), max);
-
-        return (
-          <div key={field.id} className="space-y-3">
-            {labelArea}
-            <input
-              type="range"
-              min={min}
-              max={max}
-              step={step}
-              value={safeValue}
-              onChange={(e) => handleInputChange(field.id!, e.target.value)}
-              className="w-full accent-[#1148ad]"
-            />
-            <div className="flex justify-between items-center text-[10px] font-black text-slate-400 uppercase tracking-widest">
-              <span>{min}{unit}</span>
-              {showValue && <span className="text-[#1148ad]">{safeValue}{unit}</span>}
-              <span>{max}{unit}</span>
-            </div>
-          </div>
-        );
-      }
-      case 'matrix': {
-        const config = field.validation_rules?.matrix_config || {};
-        const rows = getMatrixRows(config);
-        const columns = getMatrixColumns(config);
-        const display = config.display || "radio";
-
-        return (
-          <div key={field.id} className="space-y-3">
-            {labelArea}
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="grid bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-widest" style={{ gridTemplateColumns: `1.2fr repeat(${columns.length}, minmax(0, 1fr))` }}>
-                <div className="p-3" />
-                {columns.map((column: string, index: number) => (
-                  <div key={index} className="p-3 text-center truncate">{column}</div>
-                ))}
-              </div>
-              {rows.map((row: string, rowIndex: number) => (
-                <div key={rowIndex} className="grid border-t border-slate-100" style={{ gridTemplateColumns: `1.2fr repeat(${columns.length}, minmax(0, 1fr))` }}>
-                  <div className="p-3 text-xs font-bold text-slate-600 truncate">{row}</div>
-                  {columns.map((column: string, colIndex: number) => {
-                    const valueKey = `${field.id}_${rowIndex}`;
-                    const selected = formValues[valueKey] === column;
-
-                    return (
-                      <button
-                        key={colIndex}
-                        type="button"
-                        onClick={() => handleInputChange(valueKey, column)}
-                        className="p-3 flex justify-center"
-                      >
-                        {display === "slider" ? (
-                          <span className={`h-1.5 w-full rounded-full ${selected ? 'bg-[#1148ad]' : 'bg-slate-200'}`} />
-                        ) : (
-                          <span className={`size-4 rounded-full border-2 ${selected ? 'bg-[#1148ad] border-[#1148ad]' : 'border-slate-300 bg-slate-50'}`} />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      }
-      case 'conditional': {
-        const { conditionLabel, actionLabel } = getConditionalLabels(field.validation_rules?.conditional_config);
-
-        return (
-          <div key={field.id} className="space-y-3">
-            {labelArea}
-            <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
-              <div className="text-xs font-black uppercase tracking-widest text-[#1148ad]">
-                {conditionLabel}
-              </div>
-              <div className="rounded-lg border border-dashed border-blue-200 bg-white p-3 text-xs font-bold text-slate-500">
-                {actionLabel}
-              </div>
-            </div>
-          </div>
-        );
-      }
-      case 'grouped': {
-        const config = field.validation_rules?.grouped_config;
-
-        if (!config || !config.rows) {
-          return (
-            <div key={field.id} className="space-y-3">
-              {labelArea}
-              <input
-                type="text"
-                placeholder="Field 1"
-                className={inputClasses}
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <input type="text" placeholder="Field 2" className={inputClasses} />
-                <input type="text" placeholder="Field 3" className={inputClasses} />
-              </div>
-            </div>
-          );
-        }
-
-        const rows = config.rows as Record<
-          string,
-          {
-            num_cols: number;
-            cols: Record<string, { type: string; label?: string; placeholder?: string }>;
-          }
-        >;
-
-        return (
-          <div key={field.id} className="space-y-4">
-            {labelArea}
-
-            {Object.entries(rows).map(([rowKey, row]) => {
-              const cols = row.cols ? Object.values(row.cols) : [];
-              const numCols = Math.max(cols.length, 1);
-
-              return (
-                <div
-                  key={rowKey}
-                  className="grid gap-3"
-                  style={{ gridTemplateColumns: `repeat(${numCols}, minmax(0, 1fr))` }}
-                >
-                  {cols.map((col, colIndex) => {
-                    const valueKey = `${field.id}_${rowKey}_${colIndex}`;
-                    const colValue = formValues[valueKey] || "";
-
-                    return (
-                      <div key={colIndex} className="space-y-1">
-                        {col.label && (
-                          <label className="text-xs font-bold text-slate-700">
-                            {col.label}
-                          </label>
-                        )}
-
-                        {col.type === "textarea" ? (
-                          <textarea
-                            value={colValue}
-                            onChange={(e) => handleInputChange(valueKey, e.target.value)}
-                            placeholder={col.placeholder || ""}
-                            className={`${inputClasses} min-h-[80px]`}
-                          />
-                        ) : col.type === "select" ? (
-                          <select
-                            value={colValue}
-                            onChange={(e) => handleInputChange(valueKey, e.target.value)}
-                            className={inputClasses}
-                          >
-                            <option value="">
-                              {col.placeholder || "Select..."}
-                            </option>
-                          </select>
-                        ) : (
-                          <input
-                            type={col.type || "text"}
-                            value={colValue}
-                            onChange={(e) => handleInputChange(valueKey, e.target.value)}
-                            placeholder={col.placeholder || ""}
-                            className={inputClasses}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        );
-      }
-      case 'location':
-        return (
-            <div key={field.id} className="space-y-1">
-                {labelArea}
-                <div className="relative">
-                    <input 
-                        type="text" 
-                        value={value}
-                        onChange={(e) => handleInputChange(field.id!, e.target.value)}
-                        placeholder="Search for address..." 
-                        className="w-full px-10 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#1148ad] transition-all"
-                    />
-                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#1148ad]" />
-                </div>
-            </div>
-        );
       case 'file':
         return (
             <div key={field.id} className="space-y-2">
@@ -421,58 +201,14 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
                 </div>
             </div>
         );
-      case 'signature':
-        return (
-            <div key={field.id} className="space-y-2">
-                {labelArea}
-                <div className="w-full h-32 bg-slate-50 border border-slate-200 rounded-2xl relative flex items-center justify-center">
-                    <PenTool className="w-6 h-6 text-slate-300" />
-                    <span className="text-[10px] font-bold text-slate-300 absolute bottom-3">Sign Here</span>
-                </div>
-            </div >
-        );
-      case 'payment':
-        return (
-            <div key={field.id} className="space-y-2">
-                {labelArea}
-                <div className="p-4 bg-white border border-slate-200 rounded-2xl flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <CreditCard className="w-5 h-5 text-slate-400" />
-                        <span className="text-sm font-medium text-slate-600">Secure Payment Form</span>
-                    </div>
-                    <div className="flex gap-1.5 grayscale opacity-50">
-                        <div className="w-8 h-5 bg-slate-200 rounded" />
-                        <div className="w-8 h-5 bg-slate-200 rounded" />
-                    </div>
-                </div>
-            </div>
-        );
-      case 'voice':
-        return (
-            <div key={field.id} className="space-y-2">
-                {labelArea}
-                <div className="flex items-center gap-4 bg-white border border-slate-200 p-4 rounded-2xl">
-                    <button className="size-10 bg-[#1148ad] rounded-full flex items-center justify-center text-white shadow-lg">
-                        <Mic className="w-5 h-5" />
-                    </button>
-                    <div className="flex-1 space-y-1">
-                        <div className="h-1 bg-slate-100 rounded-full w-full relative">
-                            <div className="absolute top-0 left-0 w-1/3 h-full bg-[#1148ad] rounded-full" />
-                        </div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Voice Note Record</span>
-                    </div>
-                </div>
-            </div>
-        );
       case 'divider':
         return <hr key={field.id} className="border-t border-slate-100 my-6" />;
-      case 'spacer':
-        return <div key={field.id} className="h-4" />;
+      case 'button':
       case 'submit':
         return (
             <div key={field.id} className="pt-4">
-                <button className="w-full py-4 bg-[#1148ad] text-white rounded-2xl text-sm font-black shadow-lg shadow-blue-500/20 active:scale-95 transition-all">
-                    {field.label || 'Submit Form'}
+                <button type="button" className="w-full py-4 bg-[#1148ad] text-white rounded-2xl text-sm font-black shadow-lg shadow-blue-500/20 active:scale-95 transition-all">
+                    {field.label || 'Button'}
                 </button>
             </div>
         );
@@ -505,14 +241,8 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
   return (
     <div className="fixed inset-0 z-[100] bg-[#f8fbfe] flex flex-col overflow-hidden font-['Inter']">
       <header className="h-16 bg-white border-b border-slate-100 flex items-center justify-between px-8 shrink-0 shadow-sm relative z-20">
-        <div className="flex items-center gap-3">
-            <div className="size-8 bg-[#1148ad] rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/20">
-                <CheckCircle2 className="w-5 h-5 text-white" />
-            </div>
-            <div>
-                <h1 className="text-sm font-black text-slate-900 tracking-tight leading-none mb-0.5">FormFlow AI</h1>
-                <p className="text-[10px] font-bold text-[#1148ad] uppercase tracking-widest">Enterprise</p>
-            </div>
+        <div className="flex items-center">
+            <img src="/logo.png" alt="FormBuilder" className="h-12 w-auto object-contain" />
         </div>
 
         <div className="flex items-center p-1 bg-slate-100 rounded-xl scale-90">
@@ -586,7 +316,12 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
                                 />
                             </div>
                             {currentStep && (
-                                <h3 className="text-sm font-black text-slate-800 tracking-tight pt-2">{currentStep.title}</h3>
+                                <div className="pt-2">
+                                    <h3 className="text-sm font-black text-slate-800 tracking-tight">{currentStep.title}</h3>
+                                    {currentStep.description && (
+                                        <p className="text-xs font-medium text-slate-400 mt-1">{currentStep.description}</p>
+                                    )}
+                                </div>
                             )}
                         </div>
 
@@ -630,7 +365,7 @@ const FormPreview: React.FC<FormPreviewProps> = ({ onClose }) => {
                         </div>
                         <div className="text-slate-400">
                              <span className="text-[9px] font-bold uppercase tracking-widest opacity-60">Powered by </span>
-                             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">FormFlow AI</span>
+                             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">FormBuilder</span>
                         </div>
                     </footer>
                 </div>

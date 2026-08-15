@@ -14,9 +14,9 @@ export const SidebarLink = ({
   onClick: () => void;
 }) => (
   <a
-    className={`flex items-center justify-between px-4 py-3 rounded-xl transition-all group ${
+    className={`flex items-center justify-between px-4 py-3 rounded-lg transition-all group ${
       active
-        ? "bg-[#0033cc]/10 text-[#1148ad] shadow-sm"
+        ? "bg-[#1148ad] text-white shadow-md shadow-blue-900/10"
         : "hover:bg-slate-50 text-slate-500 hover:text-slate-900 font-medium"
     }`}
     href="#"
@@ -26,7 +26,7 @@ export const SidebarLink = ({
       <span
         className={`material-symbols-outlined transition-all ${
           active
-            ? "text-[#1148ad] fill-current font-bold"
+            ? "text-white fill-current font-bold"
             : "text-slate-400 group-hover:text-[#1148ad]"
         }`}
       >
@@ -42,7 +42,7 @@ export const SidebarLink = ({
       </span>
     )}
     {active && (
-      <div className="size-1.5 rounded-full bg-[#1148ad] ring-4 ring-blue-100/50"></div>
+      <div className="h-6 w-1 rounded-full bg-white/70"></div>
     )}
   </a>
 );
@@ -53,15 +53,15 @@ export const StatCard = ({ label, value, icon, trend, trendIcon, delay }: any) =
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true }}
     transition={{ delay: delay / 1000, duration: 0.5 }}
-    className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-[0_10px_40px_rgba(0,0,0,0.02)] hover:shadow-xl transition-all duration-300 group cursor-default"
+    className="bg-white p-4 rounded-lg border border-[#64748b] shadow-sm hover:shadow-md transition-all duration-300 group cursor-default"
   >
-    <div className="flex justify-between items-start mb-8">
-      <div className="p-3 bg-blue-50/50 rounded-2xl text-[#1148ad] group-hover:bg-[#1148ad] group-hover:text-white transition-all duration-500 shadow-inner">
-        <span className="material-symbols-outlined text-2xl">{icon}</span>
+    <div className="flex justify-between items-start mb-3">
+      <div className="size-10 bg-blue-50 rounded-lg text-[#1148ad] flex items-center justify-center transition-all duration-300">
+        <span className="material-symbols-outlined text-lg">{icon}</span>
       </div>
       {trend && (
         <span
-          className={`flex items-center gap-1 text-[11px] font-black px-3 py-1.5 rounded-xl ${
+          className={`flex items-center gap-1 text-[10px] font-black px-2.5 py-1 rounded-full ${
             trend.startsWith("+")
               ? "text-emerald-600 bg-emerald-50"
               : "text-rose-600 bg-rose-50"
@@ -76,7 +76,7 @@ export const StatCard = ({ label, value, icon, trend, trendIcon, delay }: any) =
       <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 leading-none">
         {label}
       </p>
-      <h3 className="text-3xl font-black text-slate-900 tracking-tight">{value}</h3>
+      <h3 className="text-2xl font-black text-slate-950 tracking-tight">{value}</h3>
     </div>
   </motion.div>
 );
@@ -91,18 +91,18 @@ export const Bar = ({
   label: string;
 }) => (
   <div className="flex-1 flex flex-col items-center gap-4 h-full group">
-    <div className="w-full flex-1 bg-slate-50/50 rounded-2xl relative overflow-hidden flex flex-col justify-end">
+    <div className="w-full flex-1 bg-slate-50/50 rounded-lg relative overflow-hidden flex flex-col justify-end">
       <motion.div
         initial={{ height: 0 }}
         animate={{ height: `${value}%` }}
         transition={{ duration: 1, delay: 0.2 }}
-        className="absolute inset-x-0 bottom-0 bg-slate-200/50 rounded-2xl transition-all group-hover:bg-slate-300/50"
+        className="absolute inset-x-0 bottom-0 bg-slate-200/50 rounded-lg transition-all group-hover:bg-slate-300/50"
       />
       <motion.div
         initial={{ height: 0 }}
         animate={{ height: `${current}%` }}
         transition={{ duration: 1.2, delay: 0.4 }}
-        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0033cc] to-[#1148ad] rounded-2xl shadow-lg ring-1 ring-white/10 group-hover:brightness-110 transition-all border-t-[3px] border-blue-400/20"
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0033cc] to-[#1148ad] rounded-lg shadow-lg ring-1 ring-white/10 group-hover:brightness-110 transition-all border-t-[3px] border-[#64748b]"
       />
       <div className="absolute top-0 left-0 w-full h-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
         <div className="bg-slate-900 text-white text-[10px] font-black px-2 py-1 rounded-lg pointer-events-none shadow-xl">
@@ -206,11 +206,11 @@ export const TableRow = ({
   pending = false,
   color,
 }: any) => (
-  <tr className="group hover:bg-blue-50/20 transition-all border-b border-transparent hover:border-blue-100">
-    <td className="px-8 py-5">
-      <div className="flex items-center gap-4">
+  <tr className="group hover:bg-blue-50/20 transition-all border-b border-[#64748b] hover:border-[#475569]">
+    <td className="px-4 py-3">
+      <div className="flex items-center gap-3">
         <div
-          className={`size-10 rounded-2xl bg-${color}-50 text-${color}-600 flex items-center justify-center text-xs font-black shadow-inner border border-white group-hover:scale-110 transition-transform duration-300`}
+          className={`size-9 rounded-lg bg-${color}-50 text-${color}-600 flex items-center justify-center text-xs font-black shadow-inner border border-white group-hover:scale-110 transition-transform duration-300`}
         >
           {initial}
         </div>
@@ -220,14 +220,14 @@ export const TableRow = ({
         </div>
       </div>
     </td>
-    <td className="px-8 py-5 text-sm font-black text-slate-700 tracking-tight">{form}</td>
-    <td className="px-8 py-5 text-xs text-slate-400 font-bold uppercase tracking-tight">{time}</td>
-    <td className="px-8 py-5">
+    <td className="px-4 py-3 text-sm font-black text-slate-700 tracking-tight">{form}</td>
+    <td className="px-4 py-3 text-xs text-slate-400 font-bold uppercase tracking-tight">{time}</td>
+    <td className="px-4 py-3">
       <div
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border ${
           pending
-            ? "bg-amber-50 text-amber-600 border-amber-100"
-            : "bg-emerald-50 text-emerald-600 border-emerald-100"
+            ? "bg-amber-50 text-amber-600 border-[#64748b]"
+            : "bg-emerald-50 text-emerald-600 border-[#64748b]"
         }`}
       >
         <div
@@ -238,9 +238,9 @@ export const TableRow = ({
         </span>
       </div>
     </td>
-    <td className="px-8 py-5 text-right">
-      <button className="p-2.5 bg-slate-50 text-slate-400 hover:bg-[#1148ad] hover:text-white rounded-xl text-xs font-black transition-all shadow-sm active:scale-90 border border-transparent hover:border-blue-100">
-        <span className="material-symbols-outlined text-sm leading-none">arrow_forward_ios</span>
+    <td className="px-4 py-3 text-right">
+      <button className="size-8 inline-flex items-center justify-center bg-slate-50 text-slate-400 hover:bg-[#1148ad] hover:text-white rounded-lg text-xs font-black transition-all shadow-sm active:scale-90 border border-[#64748b] hover:border-[#475569]">
+        <span className="material-symbols-outlined text-[12px] leading-none">arrow_forward_ios</span>
       </button>
     </td>
   </tr>
@@ -258,7 +258,7 @@ export const FooterLink = ({ label }: { label: string }) => (
 
 export const MiniChart = ({ data }: { data: { date: string, count: number }[] }) => {
   if (!data || data.length === 0) return (
-    <div className="h-16 w-full flex items-center justify-center bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+    <div className="h-16 w-full flex items-center justify-center bg-slate-50/50 rounded-xl border border-dashed border-[#64748b]">
       <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">No data</span>
     </div>
   );
@@ -274,7 +274,7 @@ export const MiniChart = ({ data }: { data: { date: string, count: number }[] })
           transition={{ delay: i * 0.03, duration: 0.6, ease: "easeOut" }}
           className="flex-1 bg-gradient-to-t from-[#1148ad] to-blue-400 rounded-t-md hover:brightness-110 transition-all relative group"
         >
-          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] font-black px-2 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50 shadow-xl border border-white/10 ring-4 ring-black/5">
+          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] font-black px-2 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50 shadow-xl border border-[#64748b]/20 ring-4 ring-black/5">
             {d.count} subs • {new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
           </div>
         </motion.div>

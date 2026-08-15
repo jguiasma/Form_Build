@@ -11,7 +11,7 @@ class FormResponseController extends Controller
     public function index()
     {
         return response()->json(
-            FormResponse::with(['form', 'user'])->paginate(15)
+            FormResponse::with(['form', 'account'])->paginate(15)
         );
     }
 

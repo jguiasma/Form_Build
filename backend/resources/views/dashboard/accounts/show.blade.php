@@ -56,29 +56,6 @@
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header">
-                <i class="bi bi-credit-card-fill me-2"></i>Subscriptions
-                <span class="badge bg-primary ms-1">{{ $account->subscriptions->count() }}</span>
-            </div>
-            <div class="card-body p-0">
-                @forelse($account->subscriptions as $subscription)
-                    <div class="d-flex align-items-center justify-content-between p-3 border-bottom">
-                        <div>
-                            <div class="fw-bold small">{{ $subscription->pack->title }}</div>
-                            <div class="text-muted" style="font-size:12px">{{ $subscription->validation_date->format('d M Y') }}</div>
-                        </div>
-                        <a href="{{ route('dashboard.subscriptions.show', $subscription->id) }}" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-eye"></i>
-                        </a>
-                    </div>
-                @empty
-                    <div class="p-3 text-muted text-center small">No subscriptions yet</div>
-                @endforelse
-            </div>
-        </div>
-    </div>
 </div>
 
 @endsection

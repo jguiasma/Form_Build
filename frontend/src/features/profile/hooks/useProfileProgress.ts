@@ -7,7 +7,7 @@ import { useAuthStore } from "../../auth/store/authStore";
 export const useProfileProgress = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { email, verificationToken } = useAuthStore();
+  const { email, verificationToken, setAccount } = useAuthStore();
   
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
@@ -15,7 +15,6 @@ export const useProfileProgress = () => {
     specialty: "",
     phone_number: "",
     avatar: "",
-    photo: null as File | null,
   });
 
   const nextStep = () => setStep((s) => Math.min(s + 1, 4));
@@ -30,9 +29,7 @@ export const useProfileProgress = () => {
       data.append("specialty", formData.specialty);
       data.append("phone_number", formData.phone_number);
       
-      if (formData.photo) {
-        data.append("photo", formData.photo);
-      } else if (formData.avatar) {
+      if (formData.avatar) {
         data.append("avatar", formData.avatar);
       }
 
@@ -42,8 +39,12 @@ export const useProfileProgress = () => {
       if (data.token) {
         localStorage.setItem("auth_token", data.token);
       }
+      if (data.account) {
+        setAccount(data.account);
+      }
       queryClient.invalidateQueries({ queryKey: ["profileProgress"] });
-      navigate("/dashboard");
+      const redirect = new URLSearchParams(window.location.search).get("redirect");
+      navigate(redirect || "/dashboard");
     },
   });
 

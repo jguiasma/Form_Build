@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { formApi } from "../api/form.api";
 
-export const usePalette = (categoryId?: number | string) => {
+export const usePalette = () => {
   return useQuery({
-    queryKey: ["palette", categoryId],
-    queryFn: () => formApi.getPalette(categoryId),
+    queryKey: ["palette"],
+    queryFn: () => formApi.getPalette(),
   });
 };

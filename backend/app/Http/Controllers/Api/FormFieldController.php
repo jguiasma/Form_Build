@@ -4,44 +4,27 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\FormField;
-use App\Models\Pack;
-use Illuminate\Http\Request;
+use App\Models\FormStep;
 
 class FormFieldController extends Controller
 {
     public function index()
     {
         return response()->json(
-            FormField::with(['options', 'categories', 'packs'])->paginate(15)
+            FormField::with(['options'])->paginate(15)
         );
     }
 
-    public function paletteComponents(Request $request)
+    public function paletteComponents()
     {
-        $account = $request->user();
-        $maxPackAmount = (float) ($account?->subscriptions()
-            ->join('packs', 'subscriptions.pack_id', '=', 'packs.id')
-            ->max('packs.amount') ?? 0);
-
-        $allowedPackIds = Pack::where('amount', '<=', $maxPackAmount)
-            ->pluck('id');
-
         $query = FormField::where('is_palette_component', true)
-            ->with(['options', 'categories', 'packs']);
-
-        if ($request->filled('category_id')) {
-            $query->whereHas('categories', function ($categoryQuery) use ($request) {
-                $categoryQuery->where('form_categories.id', $request->category_id);
-            });
-        }
-
-        $query->whereHas('packs', function ($packQuery) use ($allowedPackIds) {
-            $packQuery->whereIn('packs.id', $allowedPackIds);
-        });
+            ->whereIn('type', FormField::SIMPLE_TYPES)
+            ->with(['options'])
+            ->orderBy('field_order');
 
         return response()->json(
             $query->get()
-                ->groupBy(fn($field) => $field->categories->pluck('name')->join(', ') ?: 'Uncategorized')
+                ->groupBy(fn() => 'Simple Components')
         );
     }
 
@@ -50,27 +33,18 @@ class FormFieldController extends Controller
         $rules = FormField::validationRules();
         $rules['step_id'] = 'nullable';
 
-        $this->mergeTypeConfig($request, $request->input('type'));
-
         $data = $request->validate($rules);
         $field = FormField::create($data);
 
-        if ($request->has('category_ids')) {
-            $field->categories()->sync($request->category_ids);
-        }
-        if ($request->has('pack_ids')) {
-            $field->packs()->sync($request->pack_ids);
-        }
-
         return response()->json(
-            $field->load(['options', 'categories', 'packs']),
+            $field->load(['options']),
             201
         );
     }
 
     public function show(FormField $formField)
     {
-        return response()->json($formField->load(['options', 'categories', 'packs']));
+        return response()->json($formField->load(['options']));
     }
 
     public function update(Request $request, FormField $formField)
@@ -78,15 +52,10 @@ class FormFieldController extends Controller
         $rules = FormField::validationRules();
         $rules['step_id'] = 'nullable';
 
-        $this->mergeTypeConfig($request, $request->input('type'));
-
         $data = $request->validate($rules);
         $formField->update($data);
 
-        $formField->categories()->sync($request->category_ids ?? []);
-        $formField->packs()->sync($request->pack_ids ?? []);
-
-        return response()->json($formField->load(['options', 'categories', 'packs']));
+        return response()->json($formField->load(['options']));
     }
 
     public function destroy(FormField $formField)
@@ -95,26 +64,7 @@ class FormFieldController extends Controller
         return response()->json(['message' => __('form_fields.deleted')]);
     }
 
-    private function mergeTypeConfig(Request $request, ?string $type): void
-    {
-        $configKey = match ($type) { //exp type slider
-            'grouped' => 'grouped_config',
-            'slider' => 'slider_config', //si type slider donc configKey = slider_config
-            'matrix' => 'matrix_config',
-            'conditional' => 'conditional_config',
-            default => null, // cad composant normale pas besoin de configuration speciale
-        };
-
-        if ($configKey && $request->has($configKey)) { // cherche si le formulaire(blade) a envoyé slider_config
-            $request->merge([
-                'validation_rules' => [ //C’est la colonne qui existe dans la table form_fields
-                    $configKey => $request->input($configKey), //met la config spéciale dans validation_rules
-                ],
-            ]);
-        }
-    }
-
-    public function reorderFields(Request $request, \App\Models\FormStep $step)
+    public function reorderFields(Request $request, FormStep $step)
     {
         $data = $request->validate([
             'order' => ['required', 'array'],

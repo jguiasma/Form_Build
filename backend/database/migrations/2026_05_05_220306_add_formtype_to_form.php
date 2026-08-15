@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::table('forms', function (Blueprint $table) {
             $table->foreignId('form_type_id')
-                ->nullable() // nullable pour ne pas bloquer les lignes existantes
-                ->after('form_category_id')
+                ->nullable()
+                ->after('id')
                 ->constrained('form_types')
                 ->onDelete('cascade');
         });

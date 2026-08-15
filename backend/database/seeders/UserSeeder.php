@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+
 class UserSeeder extends Seeder
 {
     /**
@@ -13,11 +15,10 @@ class UserSeeder extends Seeder
     public function run(): void
     {
          User::updateOrCreate(
-            ['email' => 'superadmin@formflow.com'],
+            ['email' => config('app.super_admin_email', 'superadmin@formbuilder.com')],
             [
                 'name' => 'Super Admin',
-                'email' => 'superadmin@formflow.com',
-                'password' => bcrypt('password'),
+                'password' => Hash::make('password'),
             ]
     );
     }

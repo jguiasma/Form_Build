@@ -1,5 +1,6 @@
 import React from 'react';
 import type { FormField } from '../../types/form-builder.types';
+import LengthPatternProperties from './LengthPatternProperties';
 
 interface Props {
   field: FormField;
@@ -34,28 +35,7 @@ const TextareaProperties: React.FC<Props> = ({ field, updateField }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Min Length</label>
-          <input
-            type="number"
-            value={rules.min_length || ''}
-            onChange={(e) => updateRule('min_length', e.target.value ? Number(e.target.value) : null)}
-            placeholder="None"
-            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-black shadow-inner"
-          />
-        </div>
-        <div>
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Max Length</label>
-          <input
-            type="number"
-            value={rules.max_length || ''}
-            onChange={(e) => updateRule('max_length', e.target.value ? Number(e.target.value) : null)}
-            placeholder="1000"
-            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-black shadow-inner"
-          />
-        </div>
-      </div>
+      <LengthPatternProperties field={field} updateField={updateField} showForbiddenWords />
 
       {rules.max_length && (
         <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl">

@@ -133,7 +133,7 @@ const PublishModal: React.FC<PublishModalProps> = ({ isOpen, onClose, publishDat
             </div>
 
             <div className="mt-8 pt-6 border-t border-slate-100 flex justify-center">
-                <p className="text-[10px] font-black text-slate-300 uppercase tracking-[0.3em]">FormFlow Enterprise Security</p>
+                <p className="text-[10px] font-black text-slate-300 uppercase tracking-[0.3em]">FormBuilder Enterprise Security</p>
             </div>
           </div>
         </motion.div>

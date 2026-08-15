@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Form extends Model
@@ -12,7 +11,6 @@ class Form extends Model
     use HasFactory;
 
     protected $fillable = [
-        'form_category_id',
         'form_type_id',
         'created_by',
         'title',
@@ -28,7 +26,6 @@ class Form extends Model
     public static function validationRules(): array
     {
         return [
-            'form_category_id' => ['required', 'exists:form_categories,id'],
             'form_type_id' => ['required', 'exists:form_types,id'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
@@ -38,12 +35,7 @@ class Form extends Model
         ];
     }
 
-    public function category(): BelongsTo
-    {
-        return $this->belongsTo(FormCategory::class, 'form_category_id');
-    }
-
-    public function creator(): BelongsTo
+    public function creator()
     {
         return $this->belongsTo(Account::class, 'created_by');
     }
@@ -62,7 +54,7 @@ class Form extends Model
     {
         return $this->hasMany(FormVersion::class);
     }
-    public function type(): BelongsTo
+    public function type()
     {
         return $this->belongsTo(FormType::class, 'form_type_id');
     }

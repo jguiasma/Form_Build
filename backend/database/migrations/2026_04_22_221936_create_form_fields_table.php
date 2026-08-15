@@ -15,11 +15,10 @@ return new class extends Migration
             $table->id();
             $table->foreignId('step_id')->nullable()->constrained('form_steps')->onDelete('cascade');
             $table->string('label');
-            $table->string('field_key');
             $table->enum('type', [
                 'text','textarea','number','email','password',
                 'select','radio','checkbox','date','file',
-                'submit','signature','phone','divider','rating',
+                'button','signature','phone','divider','rating',
                 'url','location','voice','payment','spacer','grouped'
             ]);
             $table->string('placeholder')->nullable();
@@ -33,7 +32,6 @@ return new class extends Migration
             $table->integer('column_span')->default(1);
             $table->boolean('is_palette_component')->default(false);
             $table->string('icon')->nullable();
-            $table->string('category')->nullable();
             $table->timestamps();
         });
     }

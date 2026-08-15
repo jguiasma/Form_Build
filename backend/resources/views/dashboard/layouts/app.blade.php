@@ -14,15 +14,25 @@
     <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
 
     <style>
+        :root {
+            --brand: #2563eb;
+            --brand-soft: #eff6ff;
+            --ink: #0f172a;
+            --muted: #64748b;
+            --line: #e2e8f0;
+        }
+
         body {
             min-height: 100vh;
-            background-color: #f4f6f9;
+            background-color: #f8fafc;
+            color: var(--ink);
         }
 
         .sidebar {
             width: 260px;
             min-height: 100vh;
-            background-color: #1a1a2e;
+            background-color: #ffffff;
+            border-right: 1px solid var(--line);
             position: fixed;
             top: 0;
             left: 0;
@@ -32,28 +42,37 @@
 
         .sidebar .brand {
             padding: 20px;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .sidebar .brand-logo {
+            height: 52px;
+            width: auto;
+            max-width: 210px;
+            object-fit: contain;
+            display: block;
         }
 
         .sidebar .brand h5 {
-            color: #fff;
+            color: var(--ink);
             font-weight: 700;
             margin: 0;
         }
 
         .sidebar .brand small {
-            color: rgba(255,255,255,0.4);
+            color: var(--muted);
             font-size: 11px;
             text-transform: uppercase;
             letter-spacing: 1px;
         }
 
         .sidebar .nav-link {
-            color: rgba(255,255,255,0.6);
-            padding: 12px 20px;
+            color: var(--muted);
+            padding: 11px 16px;
+            margin: 4px 12px;
             font-size: 14px;
             font-weight: 500;
-            border-radius: 0;
+            border-radius: 12px;
             transition: all 0.2s;
             display: flex;
             align-items: center;
@@ -62,9 +81,8 @@
 
         .sidebar .nav-link:hover,
         .sidebar .nav-link.active {
-            color: #fff;
-            background-color: rgba(255,255,255,0.1);
-            border-left: 3px solid #4e73df;
+            color: var(--brand);
+            background-color: var(--brand-soft);
         }
 
         .sidebar .nav-link i {
@@ -77,7 +95,7 @@
             font-size: 10px;
             text-transform: uppercase;
             letter-spacing: 1.5px;
-            color: rgba(255,255,255,0.3);
+            color: #94a3b8;
             font-weight: 700;
         }
 
@@ -95,7 +113,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-bottom: 1px solid #e3e6f0;
+            border-bottom: 1px solid var(--line);
             position: sticky;
             top: 0;
             z-index: 99;
@@ -104,7 +122,7 @@
         .topbar .page-title {
             font-size: 18px;
             font-weight: 700;
-            color: #1a1a2e;
+            color: var(--ink);
             margin: 0;
         }
 
@@ -114,15 +132,15 @@
         }
 
         .card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            box-shadow: none;
         }
 
         .card-header {
             background-color: #fff;
-            border-bottom: 1px solid #e3e6f0;
-            border-radius: 12px 12px 0 0 !important;
+            border-bottom: 1px solid var(--line);
+            border-radius: 14px 14px 0 0 !important;
             padding: 16px 20px;
             font-weight: 700;
             font-size: 15px;
@@ -151,12 +169,56 @@
         }
 
         .btn-primary {
-            background-color: #4e73df;
-            border-color: #4e73df;
+            background-color: var(--brand);
+            border-color: var(--brand);
         }
 
         .badge {
             font-size: 11px;
+        }
+
+        .btn-icon {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: #f8fafc;
+            color: var(--muted);
+        }
+
+        .btn-icon:hover {
+            background: var(--brand-soft);
+            color: var(--brand);
+        }
+
+        .btn-icon.info {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .btn-icon.warning {
+            background: #fffbeb;
+            color: #d97706;
+        }
+
+        .btn-icon.danger {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+        .table > :not(caption) > * > * {
+            padding: 0.9rem 1rem;
+            color: #334155;
+        }
+
+        .dataTables_wrapper .form-control,
+        .dataTables_wrapper .form-select {
+            border-radius: 10px;
+            border-color: var(--line);
         }
     </style>
 
@@ -167,8 +229,8 @@
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="brand">
-            <h5><i class="bi bi-layers-fill me-2"></i>FormFlow</h5>
-            <small>Super Admin</small>
+            <img src="{{ asset('logo.png') }}" alt="FormBuilder" class="brand-logo">
+            <small>Administration</small>
         </div>
 
         <nav class="mt-2">
@@ -186,22 +248,7 @@
                 <i class="bi bi-people-fill"></i> Accounts
             </a>
 
-            <a href="{{ route('dashboard.packs.index') }}"
-               class="nav-link {{ request()->routeIs('dashboard.packs.*') ? 'active' : '' }}">
-                <i class="bi bi-box-seam-fill"></i> Packs
-            </a>
-
-            <a href="{{ route('dashboard.subscriptions.index') }}"
-               class="nav-link {{ request()->routeIs('dashboard.subscriptions.*') ? 'active' : '' }}">
-                <i class="bi bi-credit-card-fill"></i> Subscriptions
-            </a>
-
             <div class="nav-section">Forms</div>
-
-            <a href="{{ route('dashboard.form-categories.index') }}"
-               class="nav-link {{ request()->routeIs('dashboard.form-categories.*') ? 'active' : '' }}">
-                <i class="bi bi-tag-fill"></i> Form Categories
-            </a>
 
             <a href="{{ route('dashboard.form-types.index') }}"
                class="nav-link {{ request()->routeIs('dashboard.form-types.*') ? 'active' : '' }}">
@@ -211,6 +258,20 @@
             <a href="{{ route('dashboard.form-fields.index') }}"
                class="nav-link {{ request()->routeIs('dashboard.form-fields.*') ? 'active' : '' }}">
                 <i class="bi bi-ui-checks"></i> Form Fields
+            </a>
+
+            <div class="nav-section">Security</div>
+
+            <a href="{{ route('dashboard.biometric-logs.index') }}"
+               class="nav-link {{ request()->routeIs('dashboard.biometric-logs.*') ? 'active' : '' }}">
+                <i class="bi bi-shield-lock"></i> Biometric Logs
+            </a>
+
+            <div class="nav-section">AI</div>
+
+            <a href="{{ route('dashboard.ai-models.index') }}"
+               class="nav-link {{ request()->routeIs('dashboard.ai-models.*') ? 'active' : '' }}">
+                <i class="bi bi-cpu"></i> AI Models
             </a>
         </nav>
     </div>
@@ -229,8 +290,8 @@
                 </span>
                 <form action="{{ route('dashboard.logout') }}" method="POST" class="m-0">
                     @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                        <i class="bi bi-box-arrow-right me-1"></i> Logout
+                    <button type="submit" class="btn-icon danger" title="Logout">
+                        <i class="bi bi-box-arrow-right"></i>
                     </button>
                 </form>
             </div>

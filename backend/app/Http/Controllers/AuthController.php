@@ -10,6 +10,7 @@ use App\Notifications\SendVerificationCode;
 use App\Http\Requests\Web\Registration\VerifyMagicCodeRequest;
 use App\Http\Requests\Web\Registration\CompleteRegistrationRequest;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => __('auth.magic_code_sent_verify'),
+            'message' => __('code sent ! check your mail'),
             'email'   => $data['email'],
         ], 201);
     }
@@ -41,7 +42,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => __('auth.magic_code_sent'),
+            'message' => __('check your mail ! magic code sent'),
             'email'   => $request->email,
         ]);
     }
@@ -62,7 +63,7 @@ class AuthController extends Controller
         if (!$magicCode || !Hash::check($data['code'], $magicCode->code)) {
             return response()->json([
                 'success' => false,
-                'message' => __('auth.invalid_or_expired_code'),
+                'message' => __('auth invalid or expired code'),
             ], 422);
         }   
 
@@ -72,7 +73,7 @@ class AuthController extends Controller
             'verified_at' => Carbon::now(),
         ]);
 
-        $account = Account::with('role')->where('email', $data['email'])->first();
+        $account = Account::with(['role', 'profile'])->where('email', $data['email'])->first();
 
         if ($account && $account->role && $account->role->type === 'admin') {
             // Existing admin -> log in immediately
@@ -135,35 +136,61 @@ class AuthController extends Controller
                 ]);
             }
 
-            // Handle Photo/Avatar
-            $avatarUrl = $data['avatar'] ?? null;
+            $profileData = [
+                'specialty' => $data['specialty'],
+                'avatar' => $data['avatar'] ?? $account->profile?->avatar,
+            ];
+
             if ($request->hasFile('photo')) {
                 $path = $request->file('photo')->store('avatars', 'public');
-                $avatarUrl = $path; // Store relative path
+                $profileData['avatar'] = $path;
             }
 
-            // Handle Profile
-            if ($account->profile) {
-                $account->profile->update([
-                    'specialty' => $data['specialty'],
-                    'avatar'    => $avatarUrl ?? $account->profile->avatar,
-                ]);
-            } else {
-                $account->profile()->create([
-                    'specialty' => $data['specialty'],
-                    'avatar'    => $avatarUrl,
-                ]);
-            }
+            $account->profile()->updateOrCreate(
+                ['account_id' => $account->id],
+                $profileData
+            );
 
             $token = $account->createToken('auth_token')->plainTextToken;
 
             return response()->json([
                 'success' => true,
                 'message' => 'Registration complete!',
-                'account' => $account->load('profile', 'role'),
+                'account' => $account->load(['role', 'profile']),
                 'token'   => $token,
             ]);
         });
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone_number' => ['nullable', 'string', 'max:20'],
+            'specialty' => ['nullable', 'string', 'max:255'],
+            'avatar' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        $account = $request->user();
+
+        $account->update([
+            'name' => $data['name'],
+            'phone_number' => $data['phone_number'] ?? null,
+        ]);
+
+        $account->profile()->updateOrCreate(
+            ['account_id' => $account->id],
+            [
+                'specialty' => $data['specialty'] ?? null,
+                'avatar' => $data['avatar'] ?? null,
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Profile updated successfully.',
+            'account' => $account->load(['role', 'profile']),
+        ]);
     }
 
     private function generateAndSendMagicCode(string $email)

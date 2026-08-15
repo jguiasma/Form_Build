@@ -1,16 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useFormEditorStore } from '../store/useFormEditorStore';
-import { useUpdateStep, useDeleteStep } from '../hooks/useFormApi';
+import { useDeleteStep } from '../hooks/useFormApi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Edit2, Check, X, AlertCircle, Trash2 } from 'lucide-react';
 
 const StepManager: React.FC = () => {
   const { schema, activeStepId, setActiveStep, addStep, removeStep, reorderSteps, updateStep } = useFormEditorStore();
-  const updateStepMutation = useUpdateStep(schema.id!);
   const deleteStepMutation = useDeleteStep(schema.id!);
 
   const [editingStepId, setEditingStepId] = useState<string | number | null>(null);
   const [editValue, setEditValue] = useState('');
+  const [editDescription, setEditDescription] = useState('');
   const [isSaved, setIsSaved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -18,39 +18,31 @@ const StepManager: React.FC = () => {
     e.stopPropagation();
     setEditingStepId(step.id);
     setEditValue(step.title);
+    setEditDescription(step.description || '');
   };
 
   const handleCancel = () => {
     setEditingStepId(null);
     setEditValue('');
+    setEditDescription('');
   };
 
   const handleSave = async () => {
     if (!editingStepId) return;
-    if (editValue.trim().length < 2 || editValue.trim().length > 100) return;
+    const title = editValue.trim();
+    if (title.length < 2 || title.length > 100) return;
+    const description = editDescription.trim() || null;
 
     const originalStep = schema.steps.find(s => s.id === editingStepId);
-    if (!originalStep || originalStep.title === editValue) {
+    if (!originalStep || (originalStep.title === title && (originalStep.description || null) === description)) {
         setEditingStepId(null);
         return;
     }
 
-    // Optimistic update
-    const previousTitle = originalStep.title;
-    updateStep(editingStepId, { title: editValue });
+    updateStep(editingStepId, { title, description });
     setEditingStepId(null);
-
-    // Backend sync
-    if (typeof editingStepId === 'number') {
-        try {
-            await updateStepMutation.mutateAsync({ id: editingStepId, title: editValue });
-            setIsSaved(true);
-            setTimeout(() => setIsSaved(false), 2000);
-        } catch (error) {
-            // Rollback on error
-            updateStep(editingStepId, { title: previousTitle });
-        }
-    }
+    setIsSaved(true);
+    setTimeout(() => setIsSaved(false), 2000);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -107,36 +99,47 @@ const StepManager: React.FC = () => {
         return (
           <div key={step.id} className="flex items-center gap-1 group relative">
             {isEditing ? (
-              <div className="flex items-center gap-1 bg-white border border-[#1148ad] rounded-xl p-0.5 shadow-lg z-10">
+              <div className="w-72 bg-white border border-[#1148ad] rounded-2xl p-3 shadow-lg z-10 space-y-2">
                 <input
                   ref={inputRef}
                   type="text"
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   onKeyDown={onKeyDown}
-                  onBlur={handleSave}
-                  className="px-3 py-1.5 text-sm font-bold bg-transparent outline-none w-32 md:w-48 text-slate-800"
+                  className="w-full px-3 py-2 text-sm font-bold bg-slate-50 border border-slate-100 rounded-xl outline-none text-slate-800 focus:border-[#1148ad]"
                   placeholder="Step title..."
                 />
-                <button 
-                  onMouseDown={(e) => e.preventDefault()} // Prevent blur before click
-                  onClick={handleSave}
-                  className="p-1 hover:text-emerald-500 text-slate-400 transition-colors"
-                >
-                  <Check className="w-4 h-4" />
-                </button>
-                <button 
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={handleCancel}
-                  className="p-1 hover:text-rose-500 text-slate-400 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') handleCancel();
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleSave();
+                  }}
+                  className="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-100 rounded-xl outline-none text-slate-600 resize-none focus:border-[#1148ad]"
+                  rows={2}
+                  placeholder="Step description..."
+                />
+                <div className="flex justify-end gap-1">
+                  <button 
+                    onClick={handleSave}
+                    className="p-1.5 hover:text-emerald-500 text-slate-400 transition-colors"
+                  >
+                    <Check className="w-4 h-4" />
+                  </button>
+                  <button 
+                    onClick={handleCancel}
+                    className="p-1.5 hover:text-rose-500 text-slate-400 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ) : (
                 <div className="relative flex items-center gap-1">
                     <button
                         onClick={() => setActiveStep(step.id!)}
+                        onDoubleClick={(e) => handleStartEdit(e, step)}
                         className={`px-4 py-2.5 text-sm font-bold rounded-xl whitespace-nowrap transition-all border flex items-center gap-2 group/btn ${
                         isActive
                             ? 'bg-[#1148ad] text-white border-[#1148ad] shadow-md shadow-blue-500/20'
@@ -144,6 +147,9 @@ const StepManager: React.FC = () => {
                         }`}
                     >
                         <span>{step.title}</span>
+                        {step.description && (
+                          <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white/70' : 'bg-slate-300'}`} />
+                        )}
                         <Edit2 
                           className={`w-3 h-3 opacity-0 group-hover:opacity-40 transition-opacity cursor-pointer h-full ${isActive ? 'text-white' : 'text-slate-500'}`} 
                           onClick={(e) => handleStartEdit(e, step)}

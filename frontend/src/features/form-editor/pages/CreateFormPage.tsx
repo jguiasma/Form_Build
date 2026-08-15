@@ -1,17 +1,11 @@
 import React from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import {  useNavigate } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import type { Category } from "../../categories/types/categorie.type";
 import { useCreateForm, useGetFieldTypes } from "../hooks/useFormApi";
 
-type CreateFormLocationState = {
-  category?: Category;
-};
 
 export default function CreateFormPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { category } = (location.state || {}) as CreateFormLocationState;
   const { data: formTypes = [], isLoading: isLoadingTypes } = useGetFieldTypes();
   const createFormMutation = useCreateForm();
   const [title, setTitle] = React.useState("");
@@ -22,24 +16,14 @@ export default function CreateFormPage() {
   const availableFormTypes = formTypes;
 
   React.useEffect(() => {
-    if (!category) {
-      navigate("/categories", { replace: true });
-      return;
-    }
-
     if (!formTypeId && availableFormTypes.length > 0) {
       setFormTypeId(availableFormTypes[0].id);
     }
-  }, [availableFormTypes, category, formTypeId, navigate]);
+  }, [availableFormTypes, formTypeId]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-
-    if (!category) {
-      setError("Please choose a category first.");
-      return;
-    }
 
     if (!formTypeId) {
       setError("Please choose a form type.");
@@ -51,7 +35,6 @@ export default function CreateFormPage() {
         title,
         description,
         form_type_id: formTypeId,
-        form_category_id: category.id,
       });
 
       navigate(`/editor/${form.id}`);
@@ -71,15 +54,15 @@ export default function CreateFormPage() {
       <div className="w-full max-w-xl bg-white border border-slate-100 rounded-[2rem] shadow-xl p-8">
         <button
           type="button"
-          onClick={() => navigate("/categories")}
+          onClick={() => navigate("/dashboard")}
           className="mb-8 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-[#1148ad]"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to categories
+          Back to dashboard
         </button>
 
         <p className="text-xs font-black uppercase tracking-widest text-[#1148ad] mb-2">
-          {category?.name || "Selected category"}
+          Form Builder
         </p>
         <h1 className="text-3xl font-black tracking-tight mb-2">Create New Form</h1>
         <p className="text-sm font-medium text-slate-500 mb-8">

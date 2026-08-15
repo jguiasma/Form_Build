@@ -2,36 +2,24 @@ import React from 'react';
 import { useDrag } from 'react-dnd';
 import { ItemTypes } from '../lib/dndConfig';
 import { 
-  Type, Mail, AlignLeft, CheckSquare, Phone, Menu, 
-  Calendar, CheckCircle, MapPin, Link as LinkIcon, Star, Minus,
-  CreditCard, Mic, UploadCloud, PenTool, Octagon, SlidersHorizontal,
-  Table2, GitBranch
+  Type, Mail, AlignLeft, CheckSquare, Phone,
+  Calendar, CheckCircle, Minus, UploadCloud, Octagon, Hash, Lock, MousePointerClick
 } from "lucide-react";
 import { usePalette } from '../hooks/usePalette';
-import { useFormEditorStore } from '../store/useFormEditorStore';
 
-// Mapping field types to icons - extensible
 export const iconMap: Record<string, React.ElementType> = {
   text: Type,
   email: Mail,
   textarea: AlignLeft,
+  number: Hash,
+  password: Lock,
   checkbox: CheckSquare,
   phone: Phone,
-  spacer: Menu,
   date: Calendar,
   radio: CheckCircle,
-  location: MapPin,
-  url: LinkIcon,
-  rating: Star,
   divider: Minus,
-  payment: CreditCard,
-  voice: Mic,
   file: UploadCloud,
-  signature: PenTool,
-  grouped: MapPin,
-  slider: SlidersHorizontal,
-  matrix: Table2,
-  conditional: GitBranch,
+  button: MousePointerClick,
 };
 
 
@@ -72,15 +60,7 @@ const PaletteItem: React.FC<PaletteItemProps> = ({ type, label, icon, isPro, val
 };
 
 const ComponentPalette: React.FC = () => {
-  const { schema } = useFormEditorStore();
-  const { data: palette, isLoading } = usePalette(schema.form_category_id);
-
-  const groupedPalette = (palette || []).reduce((acc: any, field: any) => {
-    const cat = field.category || 'Other';
-    if (!acc[cat]) acc[cat] = [];
-    acc[cat].push(field);
-    return acc;
-  }, {} as Record<string, any[]>);
+  const { data: palette, isLoading } = usePalette();
 
   return (
     <aside className="w-[300px] bg-white border-r border-slate-200 flex flex-col shrink-0 overflow-y-auto custom-scrollbar">
@@ -101,30 +81,26 @@ const ComponentPalette: React.FC = () => {
             </div>
             <h4 className="text-sm font-black text-slate-900 mb-1">Empty Palette</h4>
             <p className="text-[10px] font-bold text-slate-400 leading-relaxed px-4">
-               No components have been registered. Only the Super Admin can add components to the registry.
+               No simple components have been registered yet.
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            {Object.entries(groupedPalette).map(([category, fields]) => (
-              <div key={category}>
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="text-xs font-bold text-slate-700 font-display">{category}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  {(fields as any[]).map(field => (
-                    <PaletteItem 
-                      key={field.id} 
-                      type={field.type} 
-                      label={field.label} 
-                      icon={field.icon}
-                      validationRules={field.validation_rules}
-                      options={field.options}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-700 font-display">Simple Components</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {(palette || []).map(field => (
+                <PaletteItem
+                  key={field.id}
+                  type={field.type}
+                  label={field.label}
+                  icon={field.icon}
+                  validationRules={field.validation_rules}
+                  options={field.options}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>

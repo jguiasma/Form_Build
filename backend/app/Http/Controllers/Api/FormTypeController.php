@@ -10,13 +10,17 @@ class FormTypeController extends Controller
 {
     public function index()
     {
-        return response()->json(FormType::all());
+        return response()->json(
+            FormType::whereIn('slug', config('form_types.allowed_slugs', ['public']))
+                ->where('is_active', true)
+                ->get()
+        );
     }
 
     public function store(Request $request)
     {
-        $request->validate(FormType::validationRules());
-        $type = FormType::create($request->all());
+        $data = $request->validate(FormType::validationRules());
+        $type = FormType::create($data);
         return response()->json(['data' => $type, 'message' => __('form_type.created')], 201);
     }
 
@@ -27,13 +31,19 @@ class FormTypeController extends Controller
 
     public function update(Request $request, FormType $formType)
     {
-        $request->validate(FormType::validationRules());
-        $formType->update($request->all());
+        $data = $request->validate(FormType::validationRules());
+        $formType->update($data);
         return response()->json(['data' => $formType, 'message' => __('form_type.updated')], 200);
     }
 
     public function destroy(FormType $formType)
     {
+        if ($formType->forms()->exists()) {
+            return response()->json([
+                'message' => 'This form type cannot be deleted because it is already used by forms.',
+            ], 422);
+        }
+
         $formType->delete();
         return response()->json(['message' => __('form_type.deleted')]);
     }

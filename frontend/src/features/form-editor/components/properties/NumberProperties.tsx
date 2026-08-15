@@ -8,10 +8,13 @@ interface Props {
 
 const NumberProperties: React.FC<Props> = ({ field, updateField }) => {
   const rules = field.validation_rules || {};
+  const hasMin = rules.min !== null && rules.min !== undefined && rules.min !== '';
+  const hasMax = rules.max !== null && rules.max !== undefined && rules.max !== '';
+  const hasInvalidRange = hasMin && hasMax && Number(rules.min) > Number(rules.max);
 
   const updateRule = (key: string, value: any) => {
     updateField(field.id!, {
-      validation_rules: { ...rules, [key]: value }
+      validation_rules: { ...rules, [key]: value },
     });
   };
 
@@ -59,10 +62,20 @@ const NumberProperties: React.FC<Props> = ({ field, updateField }) => {
         </div>
       </div>
 
-      {(rules.min !== null && rules.min !== undefined) && (rules.max !== null && rules.max !== undefined) && (
-        <div className="p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl">
-          <p className="text-[10px] font-bold text-blue-600 text-center">
-            Accepted range: <span className="font-black">{rules.min} → {rules.max}</span>
+      {hasMin && hasMax && (
+        <div className={`p-3 rounded-xl border ${
+          hasInvalidRange
+            ? 'bg-red-50 border-red-100'
+            : 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-100'
+        }`}>
+          <p className={`text-[10px] font-bold text-center ${
+            hasInvalidRange ? 'text-red-600' : 'text-blue-600'
+          }`}>
+            {hasInvalidRange ? (
+              'Invalid range: min value must be less than or equal to max value.'
+            ) : (
+              <>Accepted range: <span className="font-black">{rules.min} to {rules.max}</span></>
+            )}
           </p>
         </div>
       )}

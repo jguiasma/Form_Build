@@ -11,7 +11,7 @@ class AccountsExport implements FromCollection, WithHeadings, WithMapping
 {
     public function collection()
     {
-        return Account::with('role')->get();
+        return Account::with(['role', 'profile'])->get();
     }
 
     public function headings(): array
@@ -27,7 +27,7 @@ class AccountsExport implements FromCollection, WithHeadings, WithMapping
             $row->email,
             $row->role->type ?? '-',
             $row->phone_number ?? '-',
-            $row->specialty ?? '-',
+            $row->profile?->specialty ?? '-',
             $row->created_at->format('d/m/Y H:i'),
         ];
     }

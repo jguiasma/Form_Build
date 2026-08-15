@@ -15,6 +15,9 @@ const DATE_FORMATS = [
 
 const DateProperties: React.FC<Props> = ({ field, updateField }) => {
   const rules = field.validation_rules || {};
+  const hasInvalidDateRange = Boolean(
+    rules.min_date && rules.max_date && rules.min_date > rules.max_date
+  );
 
   const updateRule = (key: string, value: any) => {
     updateField(field.id!, {
@@ -65,9 +68,19 @@ const DateProperties: React.FC<Props> = ({ field, updateField }) => {
       </div>
 
       {rules.min_date && rules.max_date && (
-        <div className="p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100 rounded-xl">
-          <p className="text-[10px] font-bold text-emerald-600 text-center">
-            Range: <span className="font-black">{rules.min_date}</span> to <span className="font-black">{rules.max_date}</span>
+        <div className={`p-3 rounded-xl border ${
+          hasInvalidDateRange
+            ? 'bg-red-50 border-red-100'
+            : 'bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-100'
+        }`}>
+          <p className={`text-[10px] font-bold text-center ${
+            hasInvalidDateRange ? 'text-red-600' : 'text-emerald-600'
+          }`}>
+            {hasInvalidDateRange ? (
+              'Invalid range: min date must be before or equal to max date.'
+            ) : (
+              <>Range: <span className="font-black">{rules.min_date}</span> to <span className="font-black">{rules.max_date}</span></>
+            )}
           </p>
         </div>
       )}

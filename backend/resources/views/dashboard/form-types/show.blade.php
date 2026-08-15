@@ -28,6 +28,12 @@
                         <td>{{ $formType->name }}</td>
                     </tr>
                     <tr>
+                        <th class="text-muted">Behavior</th>
+                        <td>
+                            <span class="badge bg-light text-dark border">{{ $formType->slug }}</span>
+                        </td>
+                    </tr>
+                    <tr>
                         <th class="text-muted">Description</th>
                         <td>{{ $formType->description ?? '-' }}</td>
                     </tr>

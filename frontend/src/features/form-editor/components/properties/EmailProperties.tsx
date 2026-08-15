@@ -7,7 +7,16 @@ interface Props {
   updateField: (id: string | number, updates: Partial<FormField>) => void;
 }
 
-const EmailProperties: React.FC<Props> = () => {
+const EmailProperties: React.FC<Props> = ({ field, updateField }) => {
+  const rules = field.validation_rules || {};
+
+  const updateRule = (key: string, value: any) => {
+    if (!field.id) return;
+    updateField(field.id, {
+      validation_rules: { ...rules, [key]: value },
+    });
+  };
+
   return (
     <div className="space-y-4">
       <div className="p-4 bg-violet-50 border border-violet-100 rounded-2xl space-y-3">
@@ -23,6 +32,27 @@ const EmailProperties: React.FC<Props> = () => {
         </p>
       </div>
 
+      <div>
+        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">
+          Allowed Domains
+        </label>
+        <input
+          type="text"
+          value={(rules.allowed_domains || []).join(', ')}
+          onChange={(event) => updateRule(
+            'allowed_domains',
+            event.target.value
+              .split(',')
+              .map((domain) => domain.trim().replace(/^@/, '').toLowerCase())
+              .filter(Boolean)
+          )}
+          placeholder="vaerdia.com, opencare.com"
+          className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold shadow-inner"
+        />
+        <p className="mt-2 text-[10px] font-semibold text-slate-400">
+          Leave empty to accept every valid email domain.
+        </p>
+      </div>
     </div>
   );
 };

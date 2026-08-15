@@ -51,12 +51,10 @@ const CompleteProfile: React.FC = () => {
         return (
           <Step4Avatar
             value={formData.avatar}
-            onChange={(avatar) => setFormData({ ...formData, avatar, photo: null })}
-            onPhotoChange={(file) => setFormData({ ...formData, photo: file, avatar: "" })}
+            onChange={(avatar) => setFormData({ ...formData, avatar })}
             onSubmit={() => completeRegistrationMutation.mutate()}
             onPrev={prevStep}
             isPending={completeRegistrationMutation.isPending}
-            photo={formData.photo}
           />
         );
       default:
@@ -74,13 +72,8 @@ const CompleteProfile: React.FC = () => {
       <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-xl">F</span>
-              </div>
-              <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-blue-500">
-                AI FormFlow
-              </span>
+            <Link to="/" className="flex items-center">
+              <img src="/logo.png" alt="FormBuilder" className="h-12 w-auto object-contain" />
             </Link>
           </div>
         </div>
@@ -122,7 +115,7 @@ const CompleteProfile: React.FC = () => {
           <div className="h-2 w-2 rounded-full bg-emerald-400"></div>
           Secure Connection
         </div>
-        <div>© 2026 AI FormFlow</div>
+        <div>© 2026 FormBuilder</div>
       </footer>
     </div>
   );

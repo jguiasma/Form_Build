@@ -25,21 +25,32 @@ interface FormEditorState {
 
 const generateId = () => `temp_${Math.random().toString(36).substring(2, 9)}`;
 
-const getDefaultValidationRules = (type: string) => {
-  if (type === 'slider') {
-    return { slider_config: { min: 0, max: 100, step: 1 } };
-  }
+const getDefaultValidationRules = () => undefined;
 
-  if (type === 'matrix') {
-    return { matrix_config: { rows: ['Row 1', 'Row 2'], columns: ['Option 1', 'Option 2', 'Option 3'] } };
-  }
+const withEditorIds = (schema: FormSchema): FormSchema => ({ //gives temporary IDs to generated steps, fields, and options when they do not have real DB IDs yet
+  ...schema,
+  steps: (schema.steps || []).map((step) => ({
+    ...step,
+    id: step.id ?? generateId(),
+    fields: (step.fields || []).map((field) => ({
+      ...field,
+      type: field.type === 'submit' ? 'button' : field.type,
+      id: field.id ?? generateId(),
+      options: (field.options || []).map((option) => ({
+        ...option,
+        id: option.id ?? generateId(),
+      })),
+    })),
+  })),
+});
 
-  if (type === 'conditional') {
-    return { conditional_config: { condition_label: 'Conditional block', action_label: 'Shown when condition matches' } };
-  }
-
-  return undefined;
-};
+const fieldSignature = (field: FormField) =>
+  [
+    field.type,
+    field.label,
+    field.field_order,
+    field.column_index || 1,
+  ].join('|');
 
 export const useFormEditorStore = create<FormEditorState>()(
   persist(
@@ -53,30 +64,73 @@ export const useFormEditorStore = create<FormEditorState>()(
       isSaving: false,
 
       setSchema: (schema) => {
-        const safeSchema = { ...schema, steps: schema.steps || [] };
+        const safeSchema = withEditorIds({ ...schema, steps: schema.steps || [] });
         const activeStepId = safeSchema.steps.length > 0 ? safeSchema.steps[0].id! : null;
-        set({ schema: safeSchema, activeStepId });
+        set({ schema: safeSchema, activeStepId, selectedFieldId: null });
       },
 
       syncWithServer: (serverSchema) => {
         const state = get();
-        const safeSchema = { ...serverSchema, steps: serverSchema.steps || [] };
+        const safeSchema = withEditorIds({ ...serverSchema, steps: serverSchema.steps || [] });
+        const previousFields = state.schema.steps.flatMap(s => s.fields);
+        const savedFields = safeSchema.steps.flatMap(s => s.fields);
+        const fieldIdMap = new Map<string, string | number>();
         
         let newSelectedId = state.selectedFieldId;
+
+        previousFields.forEach((oldField) => {
+          if (!oldField.id || !String(oldField.id).startsWith('temp_')) {
+            return;
+          }
+
+          const match = savedFields.find((newField) =>
+            fieldSignature(newField) === fieldSignature(oldField)
+          );
+
+          if (match?.id) {
+            fieldIdMap.set(String(oldField.id), match.id);
+          }
+        });
         
-        // If we have a selected field with a temp ID, find its counterpart in the new schema
-        if (state.selectedFieldId && String(state.selectedFieldId).startsWith('temp_')) {
-          const allFields = safeSchema.steps.flatMap(s => s.fields);
-          // We can't use ID, but we can use label/type/etc. or ideally a unique key if we had one.
-          // In addField, we set field_key to `${type}_${Date.now()}`. That's our anchor!
+          // If we have a selected field with a temp ID, find its counterpart in the new schema
+          if (state.selectedFieldId && String(state.selectedFieldId).startsWith('temp_')) {
+          // We can't use ID yet, so match on the stable field metadata we just saved.
           const tempField = state.schema.steps.flatMap(s => s.fields).find(f => f.id === state.selectedFieldId);
           if (tempField) {
-             const match = allFields.find(f => f.field_key === tempField.field_key);
+             const match = savedFields.find(f => fieldSignature(f) === fieldSignature(tempField));
              if (match) newSelectedId = match.id!;
           }
         }
+
+        const normalizedSchema = {
+          ...safeSchema,
+          steps: safeSchema.steps.map(step => ({
+            ...step,
+            fields: step.fields.map(field => {
+              const rule = field.validation_rules?.conditional_validation;
+              const mappedSourceId = rule?.source_field_id
+                ? fieldIdMap.get(String(rule.source_field_id))
+                : null;
+
+              if (!mappedSourceId) {
+                return field;
+              }
+
+              return {
+                ...field,
+                validation_rules: {
+                  ...field.validation_rules,
+                  conditional_validation: {
+                    ...rule,
+                    source_field_id: mappedSourceId,
+                  },
+                },
+              };
+            }),
+          })),
+        };
         
-        set({ schema: safeSchema, selectedFieldId: newSelectedId });
+        set({ schema: normalizedSchema, selectedFieldId: newSelectedId });
       },
 
       updateFormDetails: (title, description) => set((state) => ({
@@ -177,14 +231,13 @@ export const useFormEditorStore = create<FormEditorState>()(
         const newField: FormField = {
           id: generateId(),
           label: fieldTemplate.label || `New ${_.startCase(type)}`,
-          field_key: fieldTemplate.field_key || `${type}_${Date.now()}`,
           type,
           placeholder: fieldTemplate.placeholder,
           default_value: fieldTemplate.default_value,
           description: fieldTemplate.description,
           custom_error_message: fieldTemplate.custom_error_message,
           is_required: fieldTemplate.is_required ?? false,
-          validation_rules: fieldTemplate.validation_rules || getDefaultValidationRules(type),
+          validation_rules: fieldTemplate.validation_rules || getDefaultValidationRules(),
           field_order: newFieldOrder,
           column_index: newColumnIndex,
           column_span: fieldTemplate.column_span || 1,
@@ -204,13 +257,10 @@ export const useFormEditorStore = create<FormEditorState>()(
       }),
 
       removeField: (fieldId) => set((state) => {
-        const field = state.schema.steps.flatMap(s => s.fields).find(f => f.id === fieldId);
-        if (field?.type === 'submit') return state;
-
         const newSteps = state.schema.steps.map(step => {
           const remainingFields = step.fields.filter(f => f.id !== fieldId);
-          const grouped = _.groupBy(remainingFields, 'field_order');
-          const fixedFields = Object.values(grouped).flatMap(row => 
+          const rowsByOrder = _.groupBy(remainingFields, 'field_order');
+          const fixedFields = Object.values(rowsByOrder).flatMap(row =>
             row.sort((a,b) => (a.column_index || 0) - (b.column_index || 0))
               .map((f, i) => ({ ...f, column_index: i + 1 }))
           );

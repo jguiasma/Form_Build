@@ -40,6 +40,25 @@
                     </div>
 
                     <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Behavior <span class="text-danger">*</span>
+                        </label>
+                        <select name="slug" class="form-select @error('slug') is-invalid @enderror">
+                            @foreach($availableTypes as $slug => $type)
+                                <option value="{{ $slug }}" {{ old('slug', $formType->slug) === $slug ? 'selected' : '' }}>
+                                    {{ $type['label'] ?? $slug }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('slug')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">
+                            This controls how the public form opens: public, login only, or login + Face ID.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
                         <label class="form-label fw-semibold">Description</label>
                         <textarea name="description"
                             class="form-control @error('description') is-invalid @enderror"

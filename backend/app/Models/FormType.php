@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
 
 class FormType extends Model
 {
@@ -12,6 +13,7 @@ class FormType extends Model
 
     protected $fillable = [
         'name',
+        'slug',
         'description',
         'is_active',
     ];
@@ -24,6 +26,8 @@ class FormType extends Model
     {
         return [
             'name'             => ['required', 'string', 'max:255'],
+            'slug'             => ['required', 'string', Rule::in(config('form_types.allowed_slugs', ['public']))], //Le slug du type de formulaire doit obligatoirement faire partie de la liste autorisée.Si la config n’existe pas, utilise seulement ['public'] par défaut.
+
             'description'      => ['nullable', 'string'],
             'is_active'        => ['sometimes', 'boolean'],
         ];

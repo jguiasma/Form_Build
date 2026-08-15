@@ -1,17 +1,18 @@
-import React, { useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { ArrowLeft, SparklesIcon, Eye, Send, ShieldIcon } from "lucide-react";
+import { ArrowLeft, Eye, Send, ShieldIcon, SparklesIcon, Wand2 } from "lucide-react";
 
 import { useFormEditorStore } from '../store/useFormEditorStore';
-import { useGetForm, useUpdateFormSchema, usePublishForm } from '../hooks/useFormApi';
+import { useGetForm, useUpdateFormSchema, usePublishForm, useGenerateFormWithAi } from '../hooks/useFormApi';
 import ComponentPalette from '../components/ComponentPalette';
 import FormCanvas from '../components/FormCanvas';
 import PropertiesPanel from '../components/PropertiesPanel';
 import StepManager from '../components/StepManager';
 import FormPreview from '../components/FormPreview';
 import PublishModal from '../components/PublishModal';
+import AiMagicModal from "../components/AiMagicModal";
 
 const VisualEditor: React.FC = () => {
   const navigate = useNavigate();
@@ -21,8 +22,10 @@ const VisualEditor: React.FC = () => {
   const { data: formData, isLoading, isError, error } = useGetForm(id || '');
   const updateMutation = useUpdateFormSchema(id || '');
   const publishMutation = usePublishForm(id || '');
+  const autoSaveTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isPublishingRef = React.useRef(false);
 
-  const { schema, setSchema, activeStepId, updateFormDetails } = useFormEditorStore();
+  const { schema, setSchema, syncWithServer, activeStepId, updateFormDetails } = useFormEditorStore();
   const [lastSavedAt, setLastSavedAt] = React.useState<Date | null>(null);
 
   const [editingTitle, setEditingTitle] = React.useState(false);
@@ -32,7 +35,10 @@ const VisualEditor: React.FC = () => {
   
   const [showPublishModal, setShowPublishModal] = React.useState(false);
   const [publishData, setPublishData] = React.useState<any>(null);
-
+  const [showAiMagic, setShowAiMagic] = React.useState(false);
+  const [aiSuccessMessage, setAiSuccessMessage] = React.useState("");
+  const generateMutation = useGenerateFormWithAi(id || "");
+  const [aiPrompt, setAiPrompt] = useState("");
   useEffect(() => {
     if (!id) {
        navigate('/dashboard');
@@ -55,24 +61,89 @@ const VisualEditor: React.FC = () => {
 
   // Sync effect when schema changes
   useEffect(() => {
-    if (schema.id && !isLoading) {
-      const timeoutId = setTimeout(() => {
+    if (schema.id && !isLoading && !isPublishingRef.current) {
+      autoSaveTimeoutRef.current = setTimeout(() => {
         updateMutation.mutate(schema, {
-          onSuccess: () => setLastSavedAt(new Date())
+          onSuccess: (savedSchema) => {
+            const hasTemporaryIds = schema.steps.some((step) =>
+              String(step.id).startsWith('temp_') ||
+              step.fields.some((field) =>
+                String(field.id).startsWith('temp_') ||
+                field.options?.some((option) => String(option.id).startsWith('temp_'))
+              )
+            );
+
+            if (hasTemporaryIds) {
+              syncWithServer(savedSchema);
+            }
+
+            setLastSavedAt(new Date());
+          }
         });
       }, 1000); // Debounce save
-      return () => clearTimeout(timeoutId);
+      return () => {
+        if (autoSaveTimeoutRef.current) {
+          clearTimeout(autoSaveTimeoutRef.current);
+        }
+      };
     }
-  }, [schema, isLoading]);
+  }, [schema, isLoading, syncWithServer]);
 
   const handlePublish = async () => {
+    isPublishingRef.current = true;
+
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+    }
+
     try {
+      const savedSchema = await updateMutation.mutateAsync(schema);
+      syncWithServer(savedSchema);
       const result = await publishMutation.mutateAsync();
       setPublishData(result);
       setShowPublishModal(true);
     } catch (e) {
       console.error('Publish failed', e);
+    } finally {
+      isPublishingRef.current = false;
     }
+  };
+  const applyGeneratedSchema = (generatedSchema: typeof schema) => {
+    setSchema({
+      ...schema,
+      ...generatedSchema,
+      id: schema.id,
+      uuid: schema.uuid,
+      form_type_id: schema.form_type_id,
+      status: schema.status,
+      versions: schema.versions,
+    });
+  };
+
+  const handleGenerateNew = () => {
+    if (!aiPrompt.trim()) return;
+    setAiSuccessMessage("");
+
+    generateMutation.mutate({ prompt: aiPrompt }, {
+      onSuccess: (generatedSchema) => {
+        applyGeneratedSchema(generatedSchema);
+        setAiSuccessMessage("Form generated successfully!");
+        setShowAiMagic(false);
+      },
+    });
+  };
+
+  const handleModifyCurrent = () => {
+    if (!aiPrompt.trim()) return;
+    setAiSuccessMessage("");
+
+    generateMutation.mutate({ prompt: aiPrompt, current_schema: schema }, {
+      onSuccess: (generatedSchema) => {
+        applyGeneratedSchema(generatedSchema);
+        setAiSuccessMessage("Form updated successfully!");
+        setShowAiMagic(false);
+      },
+    });
   };
 
   // Prevent accidental closing
@@ -125,10 +196,7 @@ const VisualEditor: React.FC = () => {
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2">
-              <div className="size-8 bg-[#1148ad] rounded-lg flex items-center justify-center shadow-md shadow-blue-500/20">
-                <span className="material-symbols-outlined text-white text-xl">dynamic_form</span>
-              </div>
-              <span className="font-black text-lg tracking-tight text-[#104aac]">AI FormFlow</span>
+              <img src="/logo.png" alt="FormBuilder" className="h-12 w-auto object-contain" />
               <div className="ml-6 flex items-center gap-2 px-3 py-1 bg-slate-50 border border-slate-100 rounded-full">
                 <div className={`size-1.5 rounded-full ${updateMutation.isPending ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -138,18 +206,21 @@ const VisualEditor: React.FC = () => {
               </div>
             </div>
           </div>
-          
-          <div className="flex-1 max-w-2xl px-8 hidden md:block">
-            <div className="relative group">
-              <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-                <SparklesIcon className="w-4 h-4 text-blue-500" />
-              </div>
-              <input 
-                type="text" 
-                placeholder="Describe your form (e.g., 'A modern checkout form for a SaaS')..." 
-                className="w-full bg-slate-50 border border-slate-200 text-sm rounded-full pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-[#1148ad]/30 focus:border-[#1148ad] transition-all"
-              />
-            </div>
+
+          <div className="absolute left-1/2 -translate-x-1/2">
+            <button
+              type="button"
+              onClick={() => {
+                setAiSuccessMessage("");
+                setShowAiMagic(true);
+              }}
+              className="relative flex min-w-56 items-center justify-center gap-2 overflow-hidden rounded-full border border-blue-200 bg-[#1148ad] px-8 py-2.5 text-sm font-black text-white shadow-lg shadow-blue-500/25 transition-all hover:-translate-y-0.5 hover:bg-[#0033cc]"
+            >
+              <span className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.28),transparent_28%)]" />
+              <Wand2 className="relative h-4 w-4" />
+              <span className="relative">AI Magic</span>
+              <SparklesIcon className="relative h-3.5 w-3.5 text-cyan-200" />
+            </button>
           </div>
 
           <div className="flex items-center gap-4">
@@ -275,6 +346,24 @@ const VisualEditor: React.FC = () => {
         isOpen={showPublishModal} 
         onClose={() => setShowPublishModal(false)} 
         publishData={publishData}
+      />
+      <AiMagicModal
+        isOpen={showAiMagic}
+        prompt={aiPrompt}
+        isGenerating={generateMutation.isPending}
+        errorMessage={
+          generateMutation.isError
+            ? (generateMutation.error as any)?.response?.data?.error || "AI generation failed"
+            : undefined
+        }
+        successMessage={aiSuccessMessage}
+        onClose={() => setShowAiMagic(false)}
+        onPromptChange={(value) => {
+          setAiPrompt(value);
+          setAiSuccessMessage("");
+        }}
+        onGenerateNew={handleGenerateNew}
+        onModifyCurrent={handleModifyCurrent}
       />
     </DndProvider>
   );

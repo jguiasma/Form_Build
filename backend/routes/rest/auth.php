@@ -8,5 +8,5 @@ Route::group(['prefix' => 'auth'], function () {
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/verify', [AuthController::class, 'verify']);
     Route::post('/finalize-registration', [AuthController::class, 'finalizeRegistration']);
+    Route::middleware('auth:sanctum')->put('/profile', [AuthController::class, 'updateProfile']);
 });
-

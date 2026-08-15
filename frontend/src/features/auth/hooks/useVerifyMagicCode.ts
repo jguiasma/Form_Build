@@ -7,7 +7,7 @@ import type { AuthResponse } from "../types/auth.types";
 import i18n from "../../../i18n";
 
 export const useVerifyMagicCode = () => {
-  const { setSubmitting, setError, setSuccess, email } = useAuthStore();
+  const { setSubmitting, setError, setSuccess, setAccount, email } = useAuthStore();
   const navigate = useNavigate();
 
   return useMutation({
@@ -23,16 +23,19 @@ export const useVerifyMagicCode = () => {
       setSubmitting(false);
 
       if (data.token) {
+        if (data.account) {
+          setAccount(data.account);
+        }
         localStorage.setItem("auth_token", data.token);
-        localStorage.setItem("email", email);
-        navigate("/dashboard");
+        const redirect = new URLSearchParams(window.location.search).get("redirect");
+        navigate(redirect || "/dashboard");
         return;
       }
 
       if (data.requires_completion && data.verification_id) {
         useAuthStore.getState().setVerificationToken(data.verification_id);
-        localStorage.setItem("email", email);
-        navigate("/complete-profile");
+        const redirect = new URLSearchParams(window.location.search).get("redirect");
+        navigate(redirect ? `/complete-profile?redirect=${encodeURIComponent(redirect)}` : "/complete-profile");
       }
     },
     onError: (error: unknown) => {

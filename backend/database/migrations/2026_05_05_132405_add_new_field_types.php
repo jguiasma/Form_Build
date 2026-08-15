@@ -15,9 +15,9 @@ return new class extends Migration
     {
         DB::statement("ALTER TABLE form_fields MODIFY COLUMN type ENUM(
             'text','textarea','number','email','password','select','radio',
-            'checkbox','date','file','submit','signature','phone','divider',
+            'checkbox','date','file','button','signature','phone','divider',
             'rating','url','location','voice','payment','spacer','grouped',
-            'slider','conditional','matrix'
+            'slider','matrix'
         ) NOT NULL");
 }
 

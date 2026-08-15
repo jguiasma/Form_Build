@@ -16,9 +16,13 @@ class FormTypeController extends Controller
 
     public function datatable(Request $request)
     {
-        $query = FormType::select('form_types.*');
+        $query = FormType::select('form_types.*')
+            ->whereIn('slug', config('form_types.allowed_slugs', ['public']));
 
         return DataTables::of($query)
+            ->addColumn('slug_badge', fn($row) => '
+                <span class="badge bg-light text-dark border">' . e($row->slug) . '</span>
+            ')
             ->addColumn('is_active', fn($row) => '
                 <div class="form-check form-switch d-flex justify-content-center">
                     <input
@@ -31,26 +35,30 @@ class FormTypeController extends Controller
                 </div>
             ')
             ->addColumn('actions', fn($row) => '
-                <a href="' . route('dashboard.form-types.show', $row->id) . '" class="btn btn-sm btn-info">
+                <div class="d-flex gap-2">
+                <a href="' . route('dashboard.form-types.show', $row->id) . '" class="btn-icon info" title="View">
                     <i class="bi bi-eye"></i>
                 </a>
-                <a href="' . route('dashboard.form-types.edit', $row->id) . '" class="btn btn-sm btn-warning">
+                <a href="' . route('dashboard.form-types.edit', $row->id) . '" class="btn-icon warning" title="Edit">
                     <i class="bi bi-pencil"></i>
                 </a>
                 <form action="' . route('dashboard.form-types.destroy', $row->id) . '" method="POST" style="display:inline">
                     ' . csrf_field() . method_field('DELETE') . '
-                    <button class="btn btn-sm btn-danger" onclick="return confirm(\'Delete this type?\')">
+                    <button class="btn-icon danger" title="Delete" onclick="return confirm(\'Delete this type?\')">
                         <i class="bi bi-trash"></i>
                     </button>
                 </form>
+                </div>
             ')
-            ->rawColumns(['is_active', 'actions'])
+            ->rawColumns(['slug_badge', 'is_active', 'actions'])
             ->make(true);
     }
 
     public function create()
     {
-        return view('dashboard.form-types.create');
+        $availableTypes = $this->availableTypes();
+
+        return view('dashboard.form-types.create', compact('availableTypes'));
     }
 
     public function store(Request $request)
@@ -72,7 +80,9 @@ class FormTypeController extends Controller
 
     public function edit(FormType $formType)
     {
-        return view('dashboard.form-types.edit', compact('formType'));
+        $availableTypes = $this->availableTypes();
+
+        return view('dashboard.form-types.edit', compact('formType', 'availableTypes'));
     }
 
     public function update(Request $request, FormType $formType)
@@ -88,6 +98,12 @@ class FormTypeController extends Controller
 
     public function destroy(FormType $formType)
     {
+        if ($formType->forms()->exists()) {
+            return redirect()
+                ->route('dashboard.form-types.index')
+                ->with('error', 'This form type cannot be deleted because it is already used by forms.');
+        }
+
         $formType->delete();
         return redirect()->route('dashboard.form-types.index')
             ->with('success', 'Form type deleted successfully');
@@ -97,5 +113,18 @@ class FormTypeController extends Controller
     {
         $formType->update(['is_active' => !$formType->is_active]);
         return response()->json(['success' => true]);
+    }
+
+    private function availableTypes(): array
+    {
+        $types = config('form_types.types', []);
+        $allowedSlugs = config('form_types.allowed_slugs', ['public']);
+
+        return collect($allowedSlugs)
+            ->mapWithKeys(fn($slug) => [$slug => $types[$slug] ?? [
+                'label' => ucfirst(str_replace('_', ' ', $slug)),
+                'description' => null,
+            ]])
+            ->all();
     }
 }

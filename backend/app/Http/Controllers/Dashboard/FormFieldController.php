@@ -6,8 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\FormField;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
-use App\Models\FormCategory;
-use App\Models\Pack;
 use App\Exports\FormFieldsExport;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -15,27 +13,16 @@ class FormFieldController extends Controller
 {
     public function index()
     {
-        $categories = FormCategory::all();
-        $packs = Pack::all();
-        return view('dashboard.form-fields.index', compact('categories', 'packs'));
+        return view('dashboard.form-fields.index');
     }
 
     public function datatable()
     {
-        $fields = FormField::with(['categories', 'packs'])
+        $fields = FormField::whereIn('type', FormField::SIMPLE_TYPES)
+            ->where('is_palette_component', true)
             ->select('form_fields.*');
 
         return DataTables::of($fields)
-            ->addColumn('categories', function($row) {
-                return $row->categories->map(fn($c) =>
-                    '<span class="badge bg-secondary me-1">' . $c->name . '</span>'
-                )->implode('');
-            })
-            ->addColumn('packs', function($row) {
-                return $row->packs->map(fn($p) =>
-                    '<span class="badge bg-info me-1">' . $p->title . '</span>'
-                )->implode('');
-            })
             ->addColumn('is_palette_component', fn($row) => '
                 <div class="form-check form-switch d-flex justify-content-center">
                     <input
@@ -48,27 +35,27 @@ class FormFieldController extends Controller
                 </div>
             ')
             ->addColumn('actions', fn($row) => '
-                <a href="' . route('dashboard.form-fields.show', $row->id) . '" class="btn btn-sm btn-info">
+                <div class="d-flex gap-2">
+                <a href="' . route('dashboard.form-fields.show', $row->id) . '" class="btn-icon info" title="View">
                     <i class="bi bi-eye"></i>
                 </a>
-                <a href="' . route('dashboard.form-fields.edit', $row->id) . '" class="btn btn-sm btn-warning">
+                <a href="' . route('dashboard.form-fields.edit', $row->id) . '" class="btn-icon warning" title="Edit">
                     <i class="bi bi-pencil"></i>
                 </a>
                 <form action="' . route('dashboard.form-fields.destroy', $row->id) . '" method="POST" style="display:inline">
                     ' . csrf_field() . method_field('DELETE') . '
-                    <button class="btn btn-sm btn-danger" onclick="return confirm(\'Are you sure?\')">
+                    <button class="btn-icon danger" title="Delete" onclick="return confirm(\'Are you sure?\')">
                         <i class="bi bi-trash"></i>
                     </button>
                 </form>
+                </div>
             ')
-            ->rawColumns(['categories', 'packs', 'is_palette_component', 'actions'])
+            ->rawColumns(['is_palette_component', 'actions'])
             ->make(true);
     }
     public function create()
     {
-        $categories = FormCategory::where('is_active', true)->get();
-        $packs = Pack::all();
-        return view('dashboard.form-fields.create', compact('categories', 'packs'));
+        return view('dashboard.form-fields.create');
     }
 
     public function store(Request $request)
@@ -76,20 +63,12 @@ class FormFieldController extends Controller
         $rules = FormField::validationRules();
         $rules['step_id'] = 'nullable';
 
-        $type = $request->input('type');
-
-        // Merge config into validation_rules selon le type
-        $this->mergeTypeConfig($request, $type);
-
         $data = $request->validate($rules);
         $data['is_palette_component'] = true;
         $data['is_required']          = $request->boolean('is_required');
         $data['step_id']              = null;
 
-        $field = FormField::create($data);
-
-        $field->categories()->sync($request->category_ids ?? []);
-        $field->packs()->sync($request->pack_ids ?? []);
+        FormField::create($data);
 
         return redirect()->route('dashboard.form-fields.index')
             ->with('success', 'Field created successfully');
@@ -100,45 +79,18 @@ class FormFieldController extends Controller
         $rules = FormField::validationRules();
         $rules['step_id'] = 'nullable';
 
-        $type = $request->input('type');
-        $this->mergeTypeConfig($request, $type);
-
         $data = $request->validate($rules);
         $data['is_required'] = $request->boolean('is_required');
 
         $formField->update($data);
 
-        $formField->categories()->sync($request->category_ids ?? []);
-        $formField->packs()->sync($request->pack_ids ?? []);
-
         return redirect()->route('dashboard.form-fields.index')
             ->with('success', 'Field updated successfully');
     }
 
-    private function mergeTypeConfig(Request $request, string $type): void
-    {
-        $configKey = match($type) {
-            'grouped'     => 'grouped_config',
-            'slider'      => 'slider_config',
-            'matrix'      => 'matrix_config',
-            'conditional' => 'conditional_config',
-            default       => null,
-        };
-
-        if ($configKey && $request->has($configKey)) {
-            $request->merge([
-                'validation_rules' => [
-                    $configKey => $request->input($configKey)
-                ]
-            ]);
-        }
-    }
-
     public function edit(FormField $formField)
     {
-        $categories = FormCategory::all();
-        $packs = Pack::all();
-        return view('dashboard.form-fields.edit', compact('formField', 'categories', 'packs'));
+        return view('dashboard.form-fields.edit', compact('formField'));
     }
 
 
@@ -151,7 +103,6 @@ class FormFieldController extends Controller
 
     public function show(FormField $formField)
     {
-        $formField->load(['categories', 'packs']);
         return view('dashboard.form-fields.show', compact('formField'));
     }
 
@@ -159,31 +110,6 @@ class FormFieldController extends Controller
     {
         $formField->delete();
         return redirect()->route('dashboard.form-fields.index')->with('success', 'Field deleted successfully');
-    }
-    public function toggleCategory(FormField $formField, FormCategory $category)
-    {
-        if ($formField->categories()->where('form_category_id', $category->id)->exists()) {
-            $formField->categories()->detach($category->id);
-            $attached = false;
-        } else {
-            $formField->categories()->attach($category->id);
-            $attached = true;
-        }
-
-        return response()->json(['success' => true, 'attached' => $attached]);
-    }
-
-    public function togglePack(FormField $formField, Pack $pack)
-    {
-        if ($formField->packs()->where('pack_id', $pack->id)->exists()) {
-            $formField->packs()->detach($pack->id);
-            $attached = false;
-        } else {
-            $formField->packs()->attach($pack->id);
-            $attached = true;
-        }
-
-        return response()->json(['success' => true, 'attached' => $attached]);
     }
 
     public function export(string $format)

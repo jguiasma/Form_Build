@@ -1,13 +1,18 @@
-import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Info, Loader2, Send, ShieldCheck } from "lucide-react";
+import React, { useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Info, Loader2, Mail, PlayCircle, Send, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import {
+  useBiometricStatus,
   useGetPublicForm,
   useSaveAnswers,
+  useSendBiometricLink,
   useStartForm,
   useSubmitFormResponse,
+  useVerifyBiometrics,
 } from "../hooks/usePublicFormApi";
+import { BiometricEmailGate } from "../components/BiometricEmailGate";
+import { FaceVerificationGate } from "../components/FaceVerificationGate";
 import { PublicFormError } from "../components/PublicFormError";
 import { PublicFormField } from "../components/PublicFormField";
 import { PublicFormLoading } from "../components/PublicFormLoading";
@@ -23,6 +28,7 @@ import type {
 
 const PublicForm: React.FC = () => {
   const { uuid } = useParams<{ uuid: string }>();
+  const [searchParams] = useSearchParams();
   const { data: schema, isError, isLoading } = useGetPublicForm(uuid || "");
 
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -31,32 +37,53 @@ const PublicForm: React.FC = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<PublicFormErrors>({});
+  const [biometricToken, setBiometricToken] = useState<string | null>(null);
+  const [localBiometricAccessToken, setLocalBiometricAccessToken] = useState<string | null>(null);
+  const [readerEmail, setReaderEmail] = useState("");
+  const [readerEmailReady, setReaderEmailReady] = useState(false);
 
   const steps = schema?.steps || [];
   const currentStep = steps[currentStepIndex];
   const progress = steps.length > 0 ? Math.round(((currentStepIndex + 1) / steps.length) * 100) : 0;
+  const formTypeSlug = schema?.type?.slug;
+  const requiresReaderEmail = formTypeSlug === "login_only";
+  const requiresBiometricSignup = formTypeSlug === "require_biometrics_and_signup";
+  const biometricAccessToken = searchParams.get("biometric_access_token") || localBiometricAccessToken;
+  const canStartResponse = (!requiresReaderEmail || readerEmailReady)
+    && (!requiresBiometricSignup || !!biometricToken);
 
   const startMutation = useStartForm(schema?.id || "");
+  const biometricMutation = useVerifyBiometrics(schema?.id || "");
+  const biometricLinkMutation = useSendBiometricLink(schema?.id || "");
+  const biometricStatusQuery = useBiometricStatus(schema?.id || "", biometricAccessToken);
   const saveAnswersMutation = useSaveAnswers(schema?.id || "", currentStep?.id || "");
   const submitMutation = useSubmitFormResponse(schema?.id || "");
 
-  useEffect(() => {
-    if (schema?.id && !responseId) {
-      startMutation.mutate(undefined, {
+  const handleStartResponse = () => {
+    if (!schema?.id || responseId || !canStartResponse) return;
+
+    startMutation.mutate(
+      {
+        form_version_id: schema.form_version_id,
+        biometric_verification_token: biometricToken || undefined,
+        reader_email: requiresReaderEmail ? readerEmail : undefined,
+      },
+      {
         onSuccess: (response) => {
           setResponseId(response.response_id);
         },
-      });
-    }
-  }, [schema?.id, responseId]);
+      }
+    );
+  };
 
   const handleInputChange = (fieldId: string | number, value: any) => {
-    setFormValues((previousValues) => ({ ...previousValues, [fieldId]: value }));
+    const nextValues = { ...formValues, [fieldId]: value };
+    setFormValues(nextValues);
 
     const field = steps.flatMap((step) => step.fields).find((item) => item.id === fieldId);
     if (!field) return;
 
-    const error = validatePublicFormField(field, value);
+    const error = validatePublicFormField(field, value, nextValues);
     setErrors((previousErrors) => {
       const nextErrors = { ...previousErrors };
       if (error) nextErrors[fieldId] = error;
@@ -68,6 +95,15 @@ const PublicForm: React.FC = () => {
   const toggleChoice = (fieldId: string | number, value: any) => {
     const nextValue = formValues[fieldId] === value ? null : value;
     handleInputChange(fieldId, nextValue);
+  };
+
+  const answerValue = (value: any) => {
+    if (value instanceof File) return value.name;
+    if (Array.isArray(value) && value.every((item) => item instanceof File)) {
+      return value.map((file) => file.name).join(", ");
+    }
+
+    return typeof value === "object" ? JSON.stringify(value) : String(value);
   };
 
   const validateStep = () => {
@@ -89,10 +125,7 @@ const PublicForm: React.FC = () => {
         .filter((field) => formValues[field.id!] !== undefined)
         .map((field) => ({
           field_id: field.id,
-          value:
-            typeof formValues[field.id!] === "object"
-              ? JSON.stringify(formValues[field.id!])
-              : String(formValues[field.id!]),
+          value: answerValue(formValues[field.id!]),
         })) || [];
 
     if (answersToSave.length > 0 && responseId) {
@@ -147,12 +180,16 @@ const PublicForm: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const payload: SubmitFormPayload = { response_id: responseId };
+      const payload: SubmitFormPayload = { response_id: responseId, fields: {} };
 
       steps.forEach((step) => {
         step.fields.forEach((field) => {
+          if (["button", "submit", "divider"].includes(field.type)) {
+            return;
+          }
+
           if (formValues[field.id!] !== undefined) {
-            payload[field.field_key] = formValues[field.id!];
+            payload.fields[field.id!] = formValues[field.id!];
           }
         });
       });
@@ -168,8 +205,9 @@ const PublicForm: React.FC = () => {
 
         steps.forEach((step) => {
           step.fields.forEach((field) => {
-            if (serverErrors[field.field_key]) {
-              mappedErrors[field.id!] = serverErrors[field.field_key][0];
+            const errorKey = `fields.${field.id}`;
+            if (serverErrors[errorKey]) {
+              mappedErrors[field.id!] = serverErrors[errorKey][0];
             }
           });
         });
@@ -208,7 +246,169 @@ const PublicForm: React.FC = () => {
 
   if (isLoading) return <PublicFormLoading />;
   if (isError || !schema) return <PublicFormError />;
-  if (isSubmitted) return <PublicFormSuccess />;
+  if (isSubmitted) {
+    return (
+      <PublicFormSuccess
+        schema={schema}
+        values={formValues}
+        responseId={responseId}
+      />
+    );
+  }
+
+  if (requiresBiometricSignup && !biometricAccessToken && !biometricToken) {
+    return (
+      <BiometricEmailGate
+        isPending={biometricLinkMutation.isPending}
+        message={(biometricLinkMutation.data as any)?.message}
+        error={(biometricLinkMutation.error as any)?.response?.data?.message}
+        onSend={(payload) => {
+          biometricLinkMutation.mutate(payload, {
+            onSuccess: (response) => {
+              if (payload.action === "signup" && response.biometric_access_token) {
+                setLocalBiometricAccessToken(response.biometric_access_token);
+              }
+            },
+          });
+        }}
+      />
+    );
+  }
+
+  if (requiresBiometricSignup && !biometricToken) {
+    return (
+      <FaceVerificationGate
+        isPending={biometricMutation.isPending}
+        error={
+          biometricStatusQuery.data?.message ||
+          (biometricMutation.error as any)?.response?.data?.message
+        }
+        blockedUntil={
+          biometricStatusQuery.data?.blocked_until ||
+          (biometricMutation.error as any)?.response?.data?.blocked_until
+        }
+        success={biometricMutation.data?.message}
+        mode={localBiometricAccessToken ? "enroll" : "verify"}
+        onVerified={(descriptor, livenessPassed) => {
+          biometricMutation.mutate({ descriptor, biometricAccessToken, livenessPassed }, {
+            onSuccess: (response) => {
+              window.setTimeout(() => {
+                setBiometricToken(response.biometric_verification_token);
+              }, 4000);
+            },
+          });
+        }}
+      />
+    );
+  }
+
+  if (requiresReaderEmail && !readerEmailReady) {
+    return (
+      <div className="min-h-screen bg-[#f8fbfe] font-['Inter'] flex items-center justify-center px-4">
+        <motion.form
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setReaderEmailReady(true);
+          }}
+          className="w-full max-w-md bg-white border border-slate-200 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.25)] rounded-3xl overflow-hidden"
+        >
+          <div className="bg-[#f1f5f9] px-8 py-10 text-center border-b border-slate-100">
+            <div className="mx-auto mb-5 size-14 rounded-2xl bg-[#1148ad] text-white flex items-center justify-center shadow-lg shadow-blue-900/20">
+              <Mail className="w-7 h-7" />
+            </div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+              Reader access
+            </h1>
+            <p className="mt-3 text-sm font-bold text-slate-500 leading-relaxed">
+              Enter your email to access this form.
+            </p>
+          </div>
+
+          <div className="p-8 space-y-5">
+            <div>
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                value={readerEmail}
+                onChange={(event) => setReaderEmail(event.target.value)}
+                className="mt-2 w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold outline-none focus:border-[#1148ad]"
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-2xl bg-[#1148ad] px-5 py-4 text-sm font-black text-white hover:bg-[#0033cc] transition-all"
+            >
+              Continue
+            </button>
+          </div>
+        </motion.form>
+      </div>
+    );
+  }
+
+  if (!responseId) {
+    return (
+      <div className="min-h-screen bg-[#f8fbfe] font-['Inter'] flex items-center justify-center px-4">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-lg bg-white border border-slate-200 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.25)] rounded-3xl overflow-hidden"
+        >
+          <div className="bg-[#f1f5f9] px-8 py-10 text-center border-b border-slate-100">
+            <div className="mx-auto mb-5 size-14 rounded-2xl bg-[#1148ad] text-white flex items-center justify-center shadow-lg shadow-blue-900/20">
+              <PlayCircle className="w-7 h-7" />
+            </div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+              {schema.title}
+            </h1>
+            {schema.description && (
+              <p className="mt-3 text-sm font-bold text-slate-500 leading-relaxed">
+                {schema.description}
+              </p>
+            )}
+          </div>
+
+          <div className="p-8 text-center space-y-5">
+            <p className="text-sm font-semibold text-slate-500">
+              Click start when you are ready to begin. Your response will be created and saved as you progress.
+            </p>
+
+            {startMutation.isError && (
+              <p className="text-sm font-bold text-rose-500">
+                {(startMutation.error as any)?.response?.data?.message || "Unable to start the form."}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={handleStartResponse}
+              disabled={startMutation.isPending}
+              className="w-full h-13 rounded-2xl bg-[#1148ad] px-5 py-4 text-sm font-black text-white shadow-[0_12px_24px_-4px_rgba(17,72,173,0.35)] hover:bg-[#0033cc] hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {startMutation.isPending ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Starting...
+                </>
+              ) : (
+                <>
+                  Start Form
+                  <ChevronRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   const rows = processRows();
 
@@ -261,9 +461,16 @@ const PublicForm: React.FC = () => {
                 />
               </div>
               {currentStep && (
-                <h2 className="text-sm font-black text-slate-800 tracking-tight pt-2">
-                  {currentStep.title}
-                </h2>
+                <div className="pt-2">
+                  <h2 className="text-sm font-black text-slate-800 tracking-tight">
+                    {currentStep.title}
+                  </h2>
+                  {currentStep.description && (
+                    <p className="text-xs font-medium text-slate-400 mt-1">
+                      {currentStep.description}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 
@@ -343,7 +550,7 @@ const PublicForm: React.FC = () => {
                 Powered by
               </span>
               <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">
-                FormFlow
+                FormBuilder
               </span>
             </div>
           </footer>
